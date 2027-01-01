@@ -1,5 +1,5 @@
 "use client";
-import { ArrowLeftRight, BookOpenText, Code, FileClock, Globe, Landmark, LayoutGrid, Settings, ShieldCheck, Users, UsersRound, type LucideIcon } from "lucide-react";
+import { ArrowLeftRight, BookOpenText, Code, CreditCard, FileClock, Globe, Landmark, LayoutGrid, Settings, ShieldCheck, Users, UsersRound, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { useParams, usePathname } from "next/navigation";
 import { createContext, useContext, useEffect, useRef, type ReactNode } from "react";
@@ -30,6 +30,7 @@ const TABS: Array<{ path: string; label: string; icon: LucideIcon; any: string[]
   { path: "/domains", label: "Domains", icon: Globe, any: ["tenant.read"] },
   { path: "/customers", label: "Customers", icon: Users, any: ["customer.read"] },
   { path: "/verification", label: "Verification", icon: ShieldCheck, any: ["kyc.read"] },
+  { path: "/cards", label: "Cards", icon: CreditCard, any: ["transaction.read"] },
   { path: "/float", label: "Float", icon: Landmark, any: ["ledger.read"] },
   { path: "/ledger", label: "Ledger", icon: BookOpenText, any: ["ledger.read"] },
   { path: "/operations", label: "Operations", icon: ArrowLeftRight, any: ["ledger.read"] },
@@ -109,19 +110,19 @@ export function useStatusActions(): MenuItem[] {
       "activate",
       "tenant.activate",
       { label: "Activate", about: "Needs a second person" },
-      { title: `Activate ${t.displayName}`, text: "Customers of this partner can then sign in and start transactions.", confirm: "Ask for activation", second: true },
+      { title: `Activate ${t.displayName}`, text: "The API keys of this partner then work: its server can create customers and start transactions.", confirm: "Ask for activation", second: true },
     ),
     restrict: act(
       "restrict",
       "tenant.suspend",
       { label: "Restrict", about: "No new transactions", danger: true },
-      { title: `Restrict ${t.displayName}`, text: "Staff and customers can sign in. No new transaction can start.", confirm: "Restrict tenant", danger: true, typed: t.slug, success: "Tenant restricted" },
+      { title: `Restrict ${t.displayName}`, text: "Staff can sign in, and API keys can read. No new transaction can start.", confirm: "Restrict tenant", danger: true, typed: t.slug, success: "Tenant restricted" },
     ),
     suspend: act(
       "suspend",
       "tenant.suspend",
       { label: "Suspend", about: "All access ends at once", danger: true },
-      { title: `Suspend ${t.displayName}`, text: "This works at once. All staff and customers of this partner lose access.", confirm: "Suspend tenant", danger: true, typed: t.slug, success: "Tenant suspended" },
+      { title: `Suspend ${t.displayName}`, text: "This works at once. All staff and API keys of this partner lose access, and the cards of its customers are frozen.", confirm: "Suspend tenant", danger: true, typed: t.slug, success: "Tenant suspended" },
     ),
     close: act(
       "close",

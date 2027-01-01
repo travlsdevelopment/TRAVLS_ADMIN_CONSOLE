@@ -35,12 +35,28 @@ export const STATES = {
   apiKey: { ACTIVE: ["Active", "ok"], REVOKED: ["Revoked", "bad"], EXPIRED: ["Expired", "plain"] },
   endpoint: { ACTIVE: ["Active", "ok"], PENDING: ["Not checked", "warn"], DISABLED: ["Switched off", "plain"] },
   delivery: { DELIVERED: ["Delivered", "ok"], DEAD: ["Given up", "bad"], QUEUED: ["Waiting to be sent", "info"] },
+  callback: { PROCESSED: ["Processed", "ok"], IGNORED: ["Not needed", "plain"], WAITING: ["Waiting", "info"], GIVEN_UP: ["Given up", "bad"] },
   payout: { RESERVED: ["Set aside", "warn"], PAID: ["Paid", "ok"], CANCELLED: ["Cancelled", "plain"] },
   card: {
+    REQUESTED: ["Ordered", "warn"],
     ACTIVE: ["Active", "ok"],
     FROZEN: ["Frozen", "info"],
     BLOCKED: ["Blocked", "bad"],
     CANCELLED: ["Cancelled", "plain"],
+    FAILED: ["Not created", "plain"],
+  },
+  cardPayment: {
+    AUTHORIZED: ["Not final yet", "warn"],
+    SETTLED: ["Paid", "ok"],
+    DECLINED: ["Declined", "bad"],
+    EXPIRED: ["Given back", "plain"],
+  },
+  cardOperation: {
+    STARTED: ["Started", "info"],
+    SUBMITTED: ["At the provider", "info"],
+    UNKNOWN: ["Unclear", "warn"],
+    COMPLETED: ["Done", "ok"],
+    FAILED: ["Failed", "bad"],
   },
 } satisfies Record<string, Words>;
 export type StateKind = keyof typeof STATES;
@@ -59,7 +75,7 @@ export const PRODUCTS = {
   wallet: ["Wallet", "Customers hold dollars and coins"],
   cards: ["Cards", "Virtual cards paid from the wallet"],
   payments: ["Payments", "Payments to others"],
-  referrals: ["Referrals", "Customers invite customers"],
+  referrals: ["Referrals", "No longer in use: customers do not sign in at TRAVLS any more"],
 } as const;
 export type Product = keyof typeof PRODUCTS;
 
@@ -87,17 +103,39 @@ export const DOMAIN_TYPES: Record<string, string> = {
 };
 export const API_SCOPES: Record<string, readonly [string, string]> = {
   "tenant.read": ["Read company and plan", "Company, products, fees and limits"],
-  "transaction.read": ["Read transactions", "No route uses this yet"],
+  "customer.create": ["Create customers", "And change their e-mail address"],
+  "customer.read": ["Read customers", "Find them, with status and verification"],
+  "customer.restrict": ["Restrict customers", "Stop new transactions. Only people can release"],
+  "customer.export": ["Export customer data", "Everything that is stored about one customer"],
+  "kyc.read": ["Read verification", "Status, and the codes for the form"],
+  "kyc.submit": ["Send verification", "Pictures and details of customers"],
+  "customer.balance.read": ["Read wallets", "Balances of customers"],
+  "transaction.read": ["Read transactions", "History of wallet and cards"],
+  "wallet.use": ["Use wallets", "Deposit addresses, quotes, and changing coins to dollars"],
+  "wallet.withdraw": ["Send coins out", "Moves money out, so it needs a daily limit"],
+  "card.manage": ["Manage cards", "See, freeze, open again and cancel"],
+  "card.fund": ["Pay for cards", "New cards and top-ups. Moves money out, so it needs a daily limit"],
+  "card.details.read": ["Read card numbers", "Number, CVV and expiry. Switched off until TRAVLS opens it"],
   "transaction.refund": ["Refund transactions", "No route uses this yet"],
   "ledger.read": ["Read balances", "No route uses this yet"],
   "webhook.manage": ["Manage webhooks", "Create, check and switch off endpoints"],
 };
+/** With one of these, a key can move money out, so it has a daily limit. */
+export const movesMoneyOut = (scopes: readonly string[]) => scopes.some((s) => s === "wallet.withdraw" || s === "card.fund");
+/** In `allowedAddresses` of a key, instead of addresses. */
+export const ANYWHERE = "ANYWHERE";
+
 export const EVENTS: Record<string, string> = {
   "tenant.activated.v1": "Company was activated",
   "tenant.suspended.v1": "Company was suspended",
   "tenant.configuration.changed.v1": "Plan or branding changed",
-  "customer.registered.v1": "Customer signed up",
+  "customer.registered.v1": "Customer was created",
   "kyc.status.changed.v1": "Verification of a customer changed",
+  "wallet.deposit.completed.v1": "Coins arrived in a wallet",
+  "wallet.operation.ended.v1": "Conversion or withdrawal ended",
+  "card.operation.ended.v1": "New card, top-up or return ended",
+  "card.status.changed.v1": "Status of a card changed",
+  "card.transaction.changed.v1": "Payment with a card is new or changed",
 };
 export const eventName = text(EVENTS);
 
@@ -109,8 +147,21 @@ export const AREAS: Record<string, string> = {
   BRANDING: "Branding",
   FLOAT: "Minimum in the float",
 };
+/** Parts of a path in `missingFields` that do not explain themselves. Pictures have the names of the provider. */
+const FIELDS: Record<string, string> = {
+  "proofOfAddress.fileId": "Proof of address",
+  "proofOfAddress.issueDate": "Date of the proof of address",
+  proofOfAddressIssueDate: "Date of the proof of address",
+  "idDocument.frontFileId": "Front of the ID document",
+  "idDocument.backFileId": "Back of the ID document",
+  "idDocument.selfieFileId": "Selfie",
+  "idDocument.type": "Type of the ID document",
+  "idDocument.number": "Number of the ID document",
+  "idDocument.issueDate": "Issue date of the ID document",
+  "idDocument.expiryDate": "Expiry date of the ID document",
+};
 /** Fields as `missingFields` names them. */
-export const fieldName = (path: string) => humanize(path.replace(/^.*\./, ""));
+export const fieldName = (path: string) => FIELDS[path] ?? humanize(path.replace(/^.*\./, ""));
 
 /** `details.problem` of a webhook that was not accepted, and `lastError` of a delivery. */
 export function webhookProblem(code: string): string {

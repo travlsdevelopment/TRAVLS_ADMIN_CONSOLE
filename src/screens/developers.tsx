@@ -1,22 +1,15 @@
 "use client";
 import { useActions } from "@/core/action";
-import { post } from "@/core/api";
+import { post, put } from "@/core/api";
 import { useData } from "@/core/data";
+import { formatMinor, fromCents, toCents } from "@/core/money";
 import { useSession } from "@/core/session";
 import { DataTable } from "@/core/table";
-import { Button, Card, None, State, When } from "@/core/ui";
-import { API_SCOPES, eventName } from "@/core/words";
+import { Badge, Button, Card, Menu, NOT_ALLOWED, None, State, When } from "@/core/ui";
+import { eventName } from "@/core/words";
+import { Addresses, type ApiKey, DailyLimit, Rights, works } from "@/features/keys";
 import { useTenant } from "./tenant";
 
-interface ApiKey {
-  id: string;
-  name: string;
-  prefix: string;
-  scopes: string[];
-  status: string;
-  expiresAt: string;
-  lastUsedAt: string | null;
-}
 interface Endpoint {
   id: string;
   url: string;
@@ -36,6 +29,7 @@ export function DevelopersTab() {
 }
 function Keys() {
   const { api } = useTenant();
+  const { can } = useSession();
   const { run } = useActions();
   const keys = useData<ApiKey[]>(`${api}/api-keys`);
   const revoke = (key: ApiKey) =>
@@ -48,8 +42,27 @@ function Keys() {
       after: () => keys.refresh(),
       success: "Key revoked",
     });
+  const changeLimit = (key: ApiKey) =>
+    run({
+      title: `Daily limit of “${key.name}”`,
+      text: `Now: ${formatMinor(key.dailyLimitMinor!)} a day.${key.requestedLimitMinor ? ` The partner asks for ${formatMinor(key.requestedLimitMinor)}.` : ""} A lower limit works at once. A higher one needs a second person.`,
+      confirm: "Save limit",
+      fields: [
+        {
+          name: "dailyLimitMinor",
+          label: "Daily limit in US dollars",
+          type: "money",
+          zero: true,
+          initial: fromCents(key.requestedLimitMinor ?? key.dailyLimitMinor!),
+          hint: "What may leave all customers of this partner together in a day (UTC) with this key. 0.00 stops it.",
+        },
+      ],
+      send: ({ dailyLimitMinor, reason }) => put(`${api}/api-keys/${key.id}/daily-limit`, { dailyLimitMinor: toCents(dailyLimitMinor!), reason }),
+      after: () => keys.refresh(),
+      success: "Limit saved",
+    });
   return (
-    <Card flush title="API keys" about="The partner creates them. TRAVLS can only stop them.">
+    <Card flush title="API keys" about="The partner creates them. TRAVLS can stop them and decides about their daily limit.">
       <DataTable
         label="API keys"
         from={keys}
@@ -65,11 +78,25 @@ function Keys() {
               </>
             ),
           },
-          { head: "Rights", cell: (k) => k.scopes.map((s) => API_SCOPES[s]?.[0] ?? s).join(", ") },
-          { head: "Status", cell: (k) => <State kind="apiKey" value={k.status} /> },
+          { head: "Rights", cell: (k) => <Rights of={k} /> },
+          { head: "Status", cell: (k) => (k.status === "ACTIVE" && !works(k) ? <Badge tone="bad">Too old to work</Badge> : <State kind="apiKey" value={k.status} />) },
+          { head: "Addresses", cell: (k) => <Addresses of={k} /> },
+          { head: "Daily limit", cell: (k) => <DailyLimit of={k} waiting="Partner asks for" /> },
           { head: "Last used", cell: (k) => (k.lastUsedAt ? <When value={k.lastUsedAt} relative /> : <None>Never</None>) },
           { head: "Ends", cell: (k) => <When value={k.expiresAt} />, extra: true },
-          { head: "", right: true, cell: (k) => k.status === "ACTIVE" && <Button small onClick={() => revoke(k)}>Revoke</Button> },
+          { head: "", right: true, cell: (k) =>
+              k.status === "ACTIVE" && (
+                <Menu
+                  label="Change"
+                  items={[
+                    ...(works(k) && k.dailyLimitMinor !== null
+                      ? [{ label: "Daily limit", about: "A higher one needs a second person", blocked: !can("tenant.limit.update") && NOT_ALLOWED, onSelect: () => changeLimit(k) }]
+                      : []),
+                    { label: "Revoke", danger: true, onSelect: () => revoke(k) },
+                  ]}
+                />
+              ),
+          },
         ]}
       />
     </Card>

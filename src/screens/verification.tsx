@@ -30,7 +30,7 @@ export function VerificationTab() {
       <Card
         flush
         title={filters.customer ? "Case of one customer" : "Cases"}
-        about="Nobody can approve by hand. TRAVLS can reject, and take that back."
+        about="TRAVLS can reject, and take that back. By hand, it can approve only whom the provider has approved partly."
         actions={
           <>
             {filters.customer && (
@@ -58,7 +58,7 @@ export function VerificationTab() {
           columns={[
             { head: "Case", cell: (c) => <span className="font-mono text-[13px]">{c.id.slice(0, 8)}…{c.id.slice(-4)}</span> },
             { head: "Status", cell: (c) => <State kind="verification" value={c.status} /> },
-            { head: "Decided by", cell: (c) => (c.complianceDecision ? "TRAVLS" : <None />) },
+            { head: "Decided by", cell: (c) => (c.complianceDecision ? `TRAVLS: ${c.complianceDecision === "APPROVED" ? "approved" : "rejected"}` : <None />) },
             { head: "Missing", cell: (c) => (c.missingFields.length ? c.missingFields.map(fieldName).join(", ") : <None />) },
             { head: "Sent", cell: (c) => <When value={c.submittedAt} /> },
             { head: "Last change", cell: (c) => <When value={c.updatedAt} /> },

@@ -6,7 +6,7 @@ import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { flushSync } from "react-dom";
 import { SWRConfig } from "swr";
-import { Banner, Blocked, nav, NavCount } from "@/nav";
+import { Banner, Blocked, nav, NavCount, useHidden } from "@/nav";
 import { site } from "@/site";
 import { ActionProvider } from "./action";
 import { local, toSignIn } from "./api";
@@ -73,7 +73,9 @@ function Frame({ children }: { children: ReactNode }) {
   const [tip, setTip] = useState<{ text: string; top: number; left: number } | null>(null);
   const [slot, setSlot] = useState<HTMLElement | null>(null);
   const close = useRef<HTMLButtonElement>(null);
-  const items = nav.filter((item) => can(item.permission));
+  const hidden = useHidden();
+  const allowed = nav.filter((item) => can(item.permission));
+  const items = allowed.filter((item) => !hidden.includes(item.href));
   const here = nav.find((item) => isActive(path, item.href));
   const [list, marker] = useMarker<HTMLUListElement, HTMLLIElement>(here?.href);
   useEffect(() => {
@@ -226,7 +228,7 @@ function Frame({ children }: { children: ReactNode }) {
           <main id="content" className="mx-auto max-w-[96rem] px-4 pb-8 sm:px-6 lg:px-0">
             {items.length === 0 ? (
               <Empty title="Your role gives no access here">Ask a colleague who manages staff.</Empty>
-            ) : here && !items.includes(here) ? (
+            ) : here && !allowed.includes(here) ? (
               <Empty title="Your role does not include this page">Choose another page in the menu.</Empty>
             ) : (
               children

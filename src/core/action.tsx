@@ -20,6 +20,12 @@ export interface Field {
   placeholder?: string;
   min?: number;
   max?: number;
+  /** `money` only: 0.00 is allowed too. */
+  zero?: boolean;
+  /** `textarea` only: for keys and addresses, which are no sentences. */
+  code?: boolean;
+  /** Shown, checked and needed only then. */
+  when?: (values: Values) => boolean;
   /** Returns what is wrong. */
   check?: (value: string, values: Values) => string | undefined;
 }
@@ -97,7 +103,7 @@ function wrong(field: Field, values: Values): string | undefined {
   const value = values[field.name]?.trim() ?? "";
   if (!value) return field.optional ? undefined : field.type === "checks" ? "Choose at least one" : "This is needed";
   if (field.type === "money" && (toCents(value) === undefined || toCents(value)!.length > 15)) return "Write an amount such as 1250.00";
-  if (field.type === "money" && toCents(value) === "0") return "It has to be more than zero";
+  if (field.type === "money" && !field.zero && toCents(value) === "0") return "It has to be more than zero";
   if (field.type === "email" && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)) return "This is no e-mail address";
   if (field.type === "number") {
     const n = Number(value);
@@ -112,9 +118,10 @@ const REASON: Field = { name: "reason", label: "Reason", type: "textarea", min: 
 
 function ActionDialog({ action, close, say }: { action: Action; close: () => void; say: (text: string) => void }) {
   const { reload } = useSession();
-  const fields = [...(action.fields ?? []), ...(action.noReason ? [] : [REASON])];
-  const start = Object.fromEntries(fields.map((f) => [f.name, f.initial ?? ""]));
+  const all = [...(action.fields ?? []), ...(action.noReason ? [] : [REASON])];
+  const start = Object.fromEntries(all.map((f) => [f.name, f.initial ?? ""]));
   const [values, setValues] = useState<Values>(start);
+  const fields = all.filter((f) => !f.when || f.when(values));
   const [typed, setTyped] = useState("");
   const [shown, setShown] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -140,10 +147,10 @@ function ActionDialog({ action, close, say }: { action: Action; close: () => voi
       </Dialog>
     );
 
-  const dirty = typed !== "" || fields.some((f) => values[f.name] !== start[f.name]);
+  const dirty = typed !== "" || all.some((f) => values[f.name] !== start[f.name]);
   const leave = () => (busy ? undefined : dirty && !error?.unknownOutcome ? setAsking(true) : close());
   // These answers show that the state on the screen is old, so sending again makes no sense.
-  const over = !!error && (error.unknownOutcome || /^(NOTHING_TO_CHANGE|APPROVAL_NOT_OPEN|INVALID_TRANSITION|VERSION_CONFLICT|APPROVAL_PENDING|FORBIDDEN|NOT_FOUND|ALREADY_ENDED)$/.test(error.code));
+  const over = !!error && (error.unknownOutcome || /^(NOTHING_TO_CHANGE|APPROVAL_NOT_OPEN|INVALID_TRANSITION|VERSION_CONFLICT|APPROVAL_PENDING|FORBIDDEN|NOT_FOUND|ALREADY_ENDED|NOT_IN_REVIEW|KEY_NOT_ACTIVE)$/.test(error.code));
 
   async function send() {
     setShown(true);
@@ -163,7 +170,7 @@ function ActionDialog({ action, close, say }: { action: Action; close: () => voi
       setError(caught);
       if (caught.code === "RATE_LIMITED") setLocked(Number(caught.details.retryAfterSeconds) || 10);
       if (caught.code === "FORBIDDEN") void reload();
-      if (caught.unknownOutcome || /^(NOTHING_TO_CHANGE|APPROVAL_NOT_OPEN|INVALID_TRANSITION|NOT_FOUND|ALREADY_ENDED)$/.test(caught.code)) void action.after?.();
+      if (caught.unknownOutcome || /^(NOTHING_TO_CHANGE|APPROVAL_NOT_OPEN|INVALID_TRANSITION|NOT_FOUND|ALREADY_ENDED|NOT_IN_REVIEW|KEY_NOT_ACTIVE)$/.test(caught.code)) void action.after?.();
       if (caught.code === "VERSION_CONFLICT" && !action.onConflict) void action.after?.();
     } finally {
       setBusy(false);
@@ -311,7 +318,7 @@ function FieldInput({ field, value, error, onChange }: { field: Field; value: st
           autoComplete: "off",
           onChange: (e: { target: { value: string } }) => onChange(e.target.value),
         };
-        if (field.type === "textarea") return <textarea {...common} rows={3} />;
+        if (field.type === "textarea") return <textarea {...common} className={cx("field", field.code && "font-mono text-[13px]")} spellCheck={!field.code} rows={field.code ? 5 : 3} />;
         if (field.type === "select")
           return (
             <select {...common}>

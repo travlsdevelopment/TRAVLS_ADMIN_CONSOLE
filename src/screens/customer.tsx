@@ -14,6 +14,7 @@ import { useTenant } from "./tenant";
 
 interface Customer {
   id: string;
+  externalReference: string | null;
   name: string | null;
   email: string | null;
   phone: string | null;
@@ -42,7 +43,7 @@ export function CustomerTab() {
   const restrict = () =>
     run({
       title: "Restrict this customer",
-      text: "The customer is signed out everywhere, and no new transaction can start. The customer is not told. The partner sees that TRAVLS did it, and not why.",
+      text: "No new transaction can start, and the cards are frozen within about a minute. TRAVLS does not tell the customer. The partner sees that TRAVLS did it, and not why.",
       confirm: "Restrict customer",
       danger: true,
       send: ({ reason }) => post(`${api}/customers/${id}/restrict`, { reason }),
@@ -52,7 +53,7 @@ export function CustomerTab() {
   const release = (c: Customer) =>
     run({
       title: "Release this customer",
-      text: c.restrictedByTenantAt ? "This takes back the restriction of TRAVLS only. That of the partner stays, so the customer remains restricted." : "The customer can start transactions again.",
+      text: c.restrictedByTenantAt ? "This takes back the restriction of TRAVLS only. That of the partner stays, so the customer remains restricted." : "The customer can start transactions again. Frozen cards stay frozen until they are opened again.",
       confirm: "Release customer",
       send: ({ reason }) => post(`${api}/customers/${id}/release`, { reason }),
       after,
@@ -91,7 +92,7 @@ export function CustomerTab() {
                     "E-mail address",
                     <span key="e" className="flex flex-wrap items-center gap-2">
                       {c.email}
-                      <Badge tone={c.emailVerified ? "ok" : "plain"}>{c.emailVerified ? "Confirmed" : "Not confirmed"}</Badge>
+                      <Badge tone={c.emailVerified ? "ok" : "plain"}>{c.emailVerified ? "Confirmed" : "Not checked by TRAVLS"}</Badge>
                     </span>,
                   ],
                   ["Phone", c.phone],
@@ -104,8 +105,11 @@ export function CustomerTab() {
                       {c.verification && can("kyc.read") && <TextLink href={`${base}/verification?customer=${c.id}`}>Show case</TextLink>}
                     </span>,
                   ],
-                  ["Signed up", <When key="s" value={c.createdAt} />],
+                  ["Created", <When key="s" value={c.createdAt} />],
+                  ["Id at the partner", c.externalReference],
                   ["Customer id", <Id key="i" value={c.id} />],
+                  can("transaction.read") && ["Cards", <TextLink key="c" href={`${base}/cards?customer=${c.id}`}>Show cards</TextLink>],
+                  can("audit.read") && ["Activity", <TextLink key="l" href={`${base}/activity?customer=${c.id}`}>Show what happened</TextLink>],
                 ]}
               />
             </Card>
@@ -121,7 +125,7 @@ export function CustomerTab() {
                       </p>
                       <p className="wrap-anywhere">{h.reason}</p>
                       <p className="text-[13px] text-muted">
-                        <When value={h.at} /> · <Person id={h.actorId} />
+                        <When value={h.at} /> · {h.actorType === "API_CLIENT" ? "API key" : <Person id={h.actorId} />}
                       </p>
                     </li>
                   ))}
