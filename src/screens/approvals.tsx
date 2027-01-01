@@ -11,6 +11,7 @@ import type { Company } from "@/core/types";
 import { Badge, Button, Card, Empty, ErrorNotice, Facts, Id, Load, NOT_ALLOWED, Notice, PageHeader, RefreshButton, State, TextLink, When } from "@/core/ui";
 import { roleName } from "@/core/words";
 import { Raw } from "@/features/audit";
+import { type CardPrice, CardPriceChanges } from "@/features/card-products";
 import { PeopleProvider, Person } from "@/features/people";
 import type { FeeRule, LimitRule, Products } from "@/features/plan";
 import { APPROVAL_ACTIONS } from "@/words";
@@ -35,6 +36,7 @@ const PERMISSIONS: Record<string, string> = {
   "tenant.configuration.compliance": "tenant.kyc_policy.update",
   "tenant.configuration.fees": "tenant.fee.update",
   "tenant.configuration.limits": "tenant.limit.update",
+  "tenant.configuration.cardProducts": "tenant.fee.update",
   "tenant.configuration.float": "tenant.float.minimum.update",
   "tenant.float.fund": "tenant.float.fund",
   "tenant.float.payout": "tenant.float.payout",
@@ -200,6 +202,11 @@ function describe(a: Approval, tenant: Company | undefined): ReactNode | null {
         return <Changes rows={feeRows(sides.from! as FeeRule[], sides.to! as FeeRule[])} />;
       case "tenant.configuration.limits":
         return <Changes rows={limitRows(sides.from! as LimitRule[], sides.to! as LimitRule[])} />;
+      case "tenant.configuration.cardProducts": {
+        const [from, to] = [sides.from! as CardPrice[], sides.to! as CardPrice[]];
+        const readable = (list: CardPrice[]) => list.every((p) => Object.keys(p).length === 3 && /^\d+$/.test(p.issuePriceMinor) && Number.isInteger(p.topupPriceBps) && p.productId);
+        return known("from", "to") && readable(from) && readable(to) ? <CardPriceChanges from={from} to={to} /> : null;
+      }
       case "tenant.configuration.float": {
         const to = sides.to! as FloatPolicy;
         if (!known("from", "to") || !to.agreementReference || !Object.keys(to).every((key) => key === "minimumMinor" || key === "agreementReference")) return null;

@@ -7,6 +7,7 @@ export const access = {
   routes: [
     "GET admin/overview",
     "GET admin/overview/tenants",
+    "GET admin/card-products",
     "GET admin/tenants",
     "POST admin/tenants",
     `GET ${T}`,
@@ -14,7 +15,7 @@ export const access = {
     `GET ${T}/overview`,
     `POST ${T}/(submit|return|activate|suspend|restrict|close)`,
     `GET ${T}/configuration`,
-    `PUT ${T}/configuration/(products|kyc-policy|fees|limits|float|branding)`,
+    `PUT ${T}/configuration/(products|kyc-policy|card-products|fees|limits|float|branding)`,
     `GET ${T}/configuration/history`,
     `GET ${T}/configuration/history/:version`,
     `GET ${T}/domains`,

@@ -130,6 +130,7 @@ export const AREAS: Record<string, string> = {
   LIMITS: "Limits",
   BRANDING: "Branding",
   FLOAT: "Minimum in the float",
+  CARD_PRODUCTS: "Card products and prices",
 };
 /** Parts of a path in `missingFields` that do not explain themselves. Pictures have the names of the provider. */
 const FIELDS: Record<string, string> = {

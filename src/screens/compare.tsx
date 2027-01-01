@@ -3,6 +3,7 @@ import type { Row } from "@/core/changes";
 import { count, humanize } from "@/core/format";
 import { formatMinor, percentOf } from "@/core/money";
 import { KYC_MODES, OPERATIONS, operationName, PRODUCTS, type KycMode, type Product } from "@/core/words";
+import { type CardPrice, cardPriceRows } from "@/features/card-products";
 import { type Branding, type FeeRule, feeText, type LimitRule, type Products } from "@/features/plan";
 
 export interface Compliance {
@@ -23,6 +24,8 @@ export interface Settings {
   branding: Branding;
   /** `null` until it was agreed. Versions from before this setting do not have it. */
   float?: FloatPolicy | null;
+  /** Missing in versions from before this setting, and with an older backend. */
+  cardProducts?: CardPrice[];
 }
 export interface Configuration extends Settings {
   tenantId: string;
@@ -86,5 +89,6 @@ export const settingsRows = (from: Settings, to: Settings) => [
   ...feeRows(from.fees, to.fees),
   ...limitRows(from.limits, to.limits),
   ...floatRows(from.float, to.float),
+  ...cardPriceRows(from.cardProducts, to.cardProducts),
   ...brandingRows(from.branding, to.branding),
 ];
