@@ -131,8 +131,21 @@ export const AREAS: Record<string, string> = {
   BRANDING: "Branding",
   FLOAT: "Minimum in the float",
 };
+/** Parts of a path in `missingFields` that do not explain themselves. Pictures have the names of the provider. */
+const FIELDS: Record<string, string> = {
+  "proofOfAddress.fileId": "Proof of address",
+  "proofOfAddress.issueDate": "Date of the proof of address",
+  proofOfAddressIssueDate: "Date of the proof of address",
+  "idDocument.frontFileId": "Front of the ID document",
+  "idDocument.backFileId": "Back of the ID document",
+  "idDocument.selfieFileId": "Selfie",
+  "idDocument.type": "Type of the ID document",
+  "idDocument.number": "Number of the ID document",
+  "idDocument.issueDate": "Issue date of the ID document",
+  "idDocument.expiryDate": "Expiry date of the ID document",
+};
 /** Fields as `missingFields` names them. */
-export const fieldName = (path: string) => humanize(path.replace(/^.*\./, ""));
+export const fieldName = (path: string) => FIELDS[path] ?? humanize(path.replace(/^.*\./, ""));
 
 /** `details.problem` of a webhook that was not accepted, and `lastError` of a delivery. */
 export function webhookProblem(code: string): string {
