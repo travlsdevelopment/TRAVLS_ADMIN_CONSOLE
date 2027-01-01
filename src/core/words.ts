@@ -55,8 +55,18 @@ export const STATES = {
     STARTED: ["Started", "info"],
     SUBMITTED: ["At the provider", "info"],
     UNKNOWN: ["Unclear", "warn"],
+    IN_PROGRESS: ["In progress", "info"],
     COMPLETED: ["Done", "ok"],
     FAILED: ["Failed", "bad"],
+  },
+  /** Wallet, transfers of cards and card payments in one list. The last three are for payments only. */
+  transaction: {
+    COMPLETED: ["Done", "ok"],
+    IN_PROGRESS: ["In progress", "info"],
+    FAILED: ["Failed", "bad"],
+    AUTHORIZED: ["Not final yet", "warn"],
+    DECLINED: ["Declined", "bad"],
+    EXPIRED: ["Given back", "plain"],
   },
 } satisfies Record<string, Words>;
 export type StateKind = keyof typeof STATES;
