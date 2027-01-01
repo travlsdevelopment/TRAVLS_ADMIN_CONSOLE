@@ -1,5 +1,5 @@
 "use client";
-import { ArrowLeftRight, BookOpenText, Code, FileClock, Globe, Landmark, LayoutGrid, Settings, ShieldCheck, Users, UsersRound, type LucideIcon } from "lucide-react";
+import { ArrowLeftRight, BookOpenText, Code, CreditCard, FileClock, Globe, Landmark, LayoutGrid, Settings, ShieldCheck, Users, UsersRound, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { useParams, usePathname } from "next/navigation";
 import { createContext, useContext, useEffect, useRef, type ReactNode } from "react";
@@ -30,6 +30,7 @@ const TABS: Array<{ path: string; label: string; icon: LucideIcon; any: string[]
   { path: "/domains", label: "Domains", icon: Globe, any: ["tenant.read"] },
   { path: "/customers", label: "Customers", icon: Users, any: ["customer.read"] },
   { path: "/verification", label: "Verification", icon: ShieldCheck, any: ["kyc.read"] },
+  { path: "/cards", label: "Cards", icon: CreditCard, any: ["transaction.read"] },
   { path: "/float", label: "Float", icon: Landmark, any: ["ledger.read"] },
   { path: "/ledger", label: "Ledger", icon: BookOpenText, any: ["ledger.read"] },
   { path: "/operations", label: "Operations", icon: ArrowLeftRight, any: ["ledger.read"] },

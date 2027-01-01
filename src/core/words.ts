@@ -35,12 +35,28 @@ export const STATES = {
   apiKey: { ACTIVE: ["Active", "ok"], REVOKED: ["Revoked", "bad"], EXPIRED: ["Expired", "plain"] },
   endpoint: { ACTIVE: ["Active", "ok"], PENDING: ["Not checked", "warn"], DISABLED: ["Switched off", "plain"] },
   delivery: { DELIVERED: ["Delivered", "ok"], DEAD: ["Given up", "bad"], QUEUED: ["Waiting to be sent", "info"] },
+  callback: { PROCESSED: ["Processed", "ok"], IGNORED: ["Not needed", "plain"], WAITING: ["Waiting", "info"], GIVEN_UP: ["Given up", "bad"] },
   payout: { RESERVED: ["Set aside", "warn"], PAID: ["Paid", "ok"], CANCELLED: ["Cancelled", "plain"] },
   card: {
+    REQUESTED: ["Ordered", "warn"],
     ACTIVE: ["Active", "ok"],
     FROZEN: ["Frozen", "info"],
     BLOCKED: ["Blocked", "bad"],
     CANCELLED: ["Cancelled", "plain"],
+    FAILED: ["Not created", "plain"],
+  },
+  cardPayment: {
+    AUTHORIZED: ["Not final yet", "warn"],
+    SETTLED: ["Paid", "ok"],
+    DECLINED: ["Declined", "bad"],
+    EXPIRED: ["Given back", "plain"],
+  },
+  cardOperation: {
+    STARTED: ["Started", "info"],
+    SUBMITTED: ["At the provider", "info"],
+    UNKNOWN: ["Unclear", "warn"],
+    COMPLETED: ["Done", "ok"],
+    FAILED: ["Failed", "bad"],
   },
 } satisfies Record<string, Words>;
 export type StateKind = keyof typeof STATES;

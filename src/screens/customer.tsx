@@ -108,6 +108,7 @@ export function CustomerTab() {
                   ["Created", <When key="s" value={c.createdAt} />],
                   ["Id at the partner", c.externalReference],
                   ["Customer id", <Id key="i" value={c.id} />],
+                  can("transaction.read") && ["Cards", <TextLink key="c" href={`${base}/cards?customer=${c.id}`}>Show cards</TextLink>],
                   can("audit.read") && ["Activity", <TextLink key="l" href={`${base}/activity?customer=${c.id}`}>Show what happened</TextLink>],
                 ]}
               />

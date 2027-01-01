@@ -144,7 +144,7 @@ export function OperationsTab() {
             rowKey={(c) => c.cardId}
             empty={{ title: "No card differs" }}
             columns={[
-              { head: "Card", cell: (c) => <Id value={c.cardId} /> },
+              { head: "Card", cell: (c) => <Id value={c.cardId} href={can("transaction.read") ? `${base}/cards/${c.cardId}` : undefined} /> },
               { head: "Customer", cell: (c) => <Id value={c.customerId} href={can("customer.read") ? `${base}/customers/${c.customerId}` : undefined} /> },
               { head: "Status", cell: (c) => <State kind="card" value={c.status} /> },
               { head: "At the provider", right: true, cell: (c) => (c.providerMinor === null ? <None>Not there</None> : formatMinor(c.providerMinor)) },
