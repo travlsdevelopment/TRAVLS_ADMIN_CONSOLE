@@ -30,6 +30,9 @@ export function NavCount({ href }: { href: string }) {
     </span>
   );
 }
+/** Every page of this menu is always shown. */
+const NONE: string[] = [];
+export const useHidden = () => NONE;
 export const Banner = () => null;
 /** Platform staff belong to no company, so this never happens to them. */
 export const Blocked = () => null;

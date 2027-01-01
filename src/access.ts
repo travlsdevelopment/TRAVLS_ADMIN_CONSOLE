@@ -40,6 +40,7 @@ export const access = {
     `GET ${T}/reconciliation/cards`,
     `GET ${T}/api-keys`,
     `POST ${T}/api-keys/:key/revoke`,
+    `PUT ${T}/api-keys/:key/daily-limit`,
     `GET ${T}/webhooks`,
     `POST ${T}/webhooks/:endpoint/disable`,
     `GET ${T}/staff`,

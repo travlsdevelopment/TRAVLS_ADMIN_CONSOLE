@@ -109,19 +109,19 @@ export function useStatusActions(): MenuItem[] {
       "activate",
       "tenant.activate",
       { label: "Activate", about: "Needs a second person" },
-      { title: `Activate ${t.displayName}`, text: "Customers of this partner can then sign in and start transactions.", confirm: "Ask for activation", second: true },
+      { title: `Activate ${t.displayName}`, text: "The API keys of this partner then work: its server can create customers and start transactions.", confirm: "Ask for activation", second: true },
     ),
     restrict: act(
       "restrict",
       "tenant.suspend",
       { label: "Restrict", about: "No new transactions", danger: true },
-      { title: `Restrict ${t.displayName}`, text: "Staff and customers can sign in. No new transaction can start.", confirm: "Restrict tenant", danger: true, typed: t.slug, success: "Tenant restricted" },
+      { title: `Restrict ${t.displayName}`, text: "Staff can sign in, and API keys can read. No new transaction can start.", confirm: "Restrict tenant", danger: true, typed: t.slug, success: "Tenant restricted" },
     ),
     suspend: act(
       "suspend",
       "tenant.suspend",
       { label: "Suspend", about: "All access ends at once", danger: true },
-      { title: `Suspend ${t.displayName}`, text: "This works at once. All staff and customers of this partner lose access.", confirm: "Suspend tenant", danger: true, typed: t.slug, success: "Tenant suspended" },
+      { title: `Suspend ${t.displayName}`, text: "This works at once. All staff and API keys of this partner lose access, and the cards of its customers are frozen.", confirm: "Suspend tenant", danger: true, typed: t.slug, success: "Tenant suspended" },
     ),
     close: act(
       "close",

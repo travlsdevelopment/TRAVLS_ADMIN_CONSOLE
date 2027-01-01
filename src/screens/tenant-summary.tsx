@@ -59,7 +59,7 @@ export function SummaryTab() {
         {(o) =>
           o ? (
             <>
-              <Card title="Customers" about="Everybody who signed up with this partner">
+              <Card title="Customers" about="Everybody whom this partner created">
                 <Tiles>
                   <Tile lead icon={Users} label="Total" value={count(o.numbers.customers)} note={<>Counted <When value={o.asOf} relative /></>} />
                   <Tile icon={UserRoundPlus} label="New today" value={count(o.numbers.newToday)} />

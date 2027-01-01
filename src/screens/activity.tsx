@@ -5,7 +5,7 @@ import { PeopleProvider } from "@/features/people";
 import { useTenant } from "./tenant";
 
 const GROUPS = [
-  ["customer.*", "Customers and sign-in"],
+  ["customer.*", "Customers"],
   ["kyc.*", "Verification"],
   ["wallet.*", "Wallet"],
   ["card.*", "Cards"],
@@ -18,7 +18,7 @@ export function ActivityTab() {
   return (
     <PeopleProvider path={`${api}/staff`}>
       <Recorded />
-      <Audit path={`${api}/audit`} groups={GROUPS} />
+      <Audit path={`${api}/audit`} groups={GROUPS} customers />
     </PeopleProvider>
   );
 }

@@ -22,14 +22,15 @@ export function CustomersTab() {
   const router = useRouter();
   const [filters, setFilters] = useFilters("status");
   const customers = usePages<CustomerRow>(`${api}/customers`, filters);
-  const [email, setEmail] = useState("");
+  const [by, setBy] = useState<"email" | "externalReference">("email");
+  const [value, setValue] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<ApiError | null>(null);
   async function find() {
     setBusy(true);
     setError(null);
     try {
-      const { id } = await post<{ id: string }>(`${api}/customers/find`, { email });
+      const { id } = await post<{ id: string }>(`${api}/customers/find`, { [by]: value.trim() });
       router.push(`${base}/customers/${id}`);
     } catch (e) {
       setError(e as ApiError);
@@ -47,16 +48,38 @@ export function CustomersTab() {
             void find();
           }}
         >
-          <Labeled label="Find a customer" className="w-full max-w-md">
-            {(props) => <input {...props} type="email" required className="field" autoComplete="off" placeholder="The whole e-mail address" value={email} onChange={(e) => (setEmail(e.target.value), setError(null))} />}
+          <Labeled label="Find a customer by" className="w-full sm:w-60">
+            {(props) => (
+              <select {...props} className="field" value={by} onChange={(e) => (setBy(e.target.value as typeof by), setValue(""), setError(null))}>
+                <option value="email">E-mail address</option>
+                <option value="externalReference">Customer id at the partner</option>
+              </select>
+            )}
+          </Labeled>
+          <Labeled label={by === "email" ? "The whole e-mail address" : "The whole id"} className="w-full max-w-md">
+            {(props) => (
+              <input
+                {...props}
+                type={by === "email" ? "email" : "text"}
+                required
+                maxLength={by === "email" ? 254 : 100}
+                pattern={by === "email" ? undefined : "[A-Za-z0-9_.:\\-]+"}
+                title={by === "email" ? undefined : "Letters, digits and . _ : -"}
+                className="field"
+                autoComplete="off"
+                spellCheck={false}
+                value={value}
+                onChange={(e) => (setValue(e.target.value), setError(null))}
+              />
+            )}
           </Labeled>
           <Button type="submit" busy={busy}>
             <Search aria-hidden className="size-4" />
             Find
           </Button>
-          <p className="basis-full text-[13px] text-muted">Only the exact address is found.</p>
+          <p className="basis-full text-[13px] text-muted">Only the exact address or id is found.</p>
         </form>
-        {error && <div className="mt-4">{error.code === "NOT_FOUND" ? <Notice tone="plain" title="Nobody at this partner has this address." /> : <ErrorNotice error={error} />}</div>}
+        {error && <div className="mt-4">{error.code === "NOT_FOUND" ? <Notice tone="plain" title={by === "email" ? "Nobody at this partner has this address." : "Nobody at this partner has this id."} /> : <ErrorNotice error={error} />}</div>}
       </Card>
       <Card
         flush
@@ -74,13 +97,13 @@ export function CustomersTab() {
           from={customers}
           rowKey={(c) => c.id}
           href={(c) => `${base}/customers/${c.id}`}
-          empty={{ title: "No customers", text: filters.status ? "Nobody has this status." : "Nobody has signed up at this partner yet." }}
+          empty={{ title: "No customers", text: filters.status ? "Nobody has this status." : "This partner has not created anybody yet." }}
           columns={[
             { head: "Customer", cell: (c) => <span className="font-mono text-[13px]">{c.id.slice(0, 8)}…{c.id.slice(-4)}</span> },
             { head: "Status", cell: (c) => <State kind="customer" value={c.status} /> },
             { head: "Restricted by", cell: (c) => restrictedBy(c) },
             { head: "Verification", cell: (c) => <State kind="verification" value={c.verification} /> },
-            { head: "Signed up", cell: (c) => <When value={c.createdAt} /> },
+            { head: "Created", cell: (c) => <When value={c.createdAt} /> },
           ]}
         />
       </Card>

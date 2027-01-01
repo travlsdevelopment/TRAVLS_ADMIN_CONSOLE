@@ -40,6 +40,7 @@ const PERMISSIONS: Record<string, string> = {
   "tenant.float.payout": "tenant.float.payout",
   "tenant.float.payout.cancel": "tenant.float.payout",
   "tenant.fee_share.pay": "tenant.fee_share.pay",
+  "api_key.limit.raise": "tenant.limit.update",
   "operation.settle": "operation.settle",
   "reconciliation.confirm": "reconciliation.confirm",
   "staff.privileged_access": "staff.manage",
@@ -188,7 +189,7 @@ function describe(a: Approval, tenant: Company | undefined): ReactNode | null {
   try {
     switch (a.action) {
       case "tenant.activate":
-        return <p>{tenant?.displayName ?? "The partner"} becomes active. Its customers can sign in and start transactions.</p>;
+        return <p>{tenant?.displayName ?? "The partner"} becomes active. Its API keys work, so its server can create customers and start transactions.</p>;
       case "tenant.close":
         return <Notice tone="warn" title={`${tenant?.displayName ?? "The partner"} is closed for ever.`} />;
       case "tenant.configuration.products":
@@ -212,6 +213,17 @@ function describe(a: Approval, tenant: Company | undefined): ReactNode | null {
         return known() ? <Facts items={[["Payout", <Id key="p" value={a.target} />], ["Check first", "That no bank transfer was made."]]} /> : null;
       case "tenant.fee_share.pay":
         return known("month", "amountMinor") ? <Facts items={[["Amount", <Amount key="a" minor={p.amountMinor!} />], ["Until the end of", month(p.month!)]]} /> : null;
+      case "api_key.limit.raise":
+        return known("from", "to", "key", "name") && p.from && p.to ? (
+          <Facts
+            items={[
+              ["API key", p.name],
+              ["Limit now", `${formatMinor(p.from)} a day`],
+              ["New limit", <span key="t"><Amount minor={p.to} /> a day</span>],
+              ["It counts", "Withdrawals, new cards and top-ups of all customers of this partner together, with this key and those that replace it."],
+            ]}
+          />
+        ) : null;
       case "reconciliation.confirm":
         return known("differenceMinor", "reference") ? <Facts items={[["Difference", <Amount key="a" minor={p.differenceMinor!} />], ["Reference", p.reference]]} /> : null;
       case "operation.settle":

@@ -52,7 +52,7 @@ export function BrandingEditor({ plan, path, company, mayEdit }: { plan: Result<
   const save = () =>
     run({
       title: "Save branding",
-      text: "Customers see this at once, in e-mails and in the app.",
+      text: "Apps that use the branding of TRAVLS show it at once.",
       confirm: "Save",
       send: ({ reason }) => put(path, { configVersion: plan.data!.configVersion, branding: changes, reason }),
       after: async (result) => {
@@ -164,21 +164,7 @@ function Preview({ name, primary, secondary, support, logo }: { name: string; pr
   );
   return (
     <Card title="Preview" about="An example. An app can look different.">
-      <div inert className="grid gap-5 sm:grid-cols-2">
-        <figure>
-          <div className="h-80 overflow-hidden rounded-lg border border-line bg-white p-5 text-[#17181a]">
-            {brand}
-            <p className="mt-5 font-semibold">Your code</p>
-            <p className="mt-2 text-[13px]">Enter this code to confirm your e-mail address. It works for 10 minutes.</p>
-            <p className="my-4 rounded-md py-3 text-center font-mono text-xl tracking-[0.3em]" style={{ background: `${primary}14`, color: primary }}>
-              418 302
-            </p>
-            <p className="text-xs text-[#62646a]">
-              {name} {support && <>· {support}</>}
-            </p>
-          </div>
-          <figcaption className="mt-2 text-[13px] text-muted">E-mail</figcaption>
-        </figure>
+      <div inert className="max-w-sm">
         <figure>
           <div className="flex h-80 flex-col overflow-hidden rounded-lg border border-line bg-white text-[#17181a]">
             <div className="h-1.5 shrink-0" style={{ background: primary }} />
@@ -193,6 +179,7 @@ function Preview({ name, primary, secondary, support, logo }: { name: string; pr
               <p className="text-center text-[13px] font-medium" style={{ color: secondary }}>
                 Forgot your password?
               </p>
+              {support && <p className="text-center text-xs text-[#62646a]">{support}</p>}
             </div>
           </div>
           <figcaption className="mt-2 text-[13px] text-muted">Sign-in page</figcaption>

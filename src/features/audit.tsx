@@ -12,6 +12,8 @@ interface AuditRecord {
   actorId: string;
   actorType: string;
   tenantId: string | null;
+  /** Only in the records of one partner. */
+  customerId?: string | null;
   action: string;
   target: string | null;
   reason: string | null;
@@ -33,14 +35,16 @@ const startOf = (date: string, later = 0) => {
   return Number.isNaN(start.getTime()) ? undefined : start.toISOString();
 };
 
-export function Audit({ path, groups, tenants }: { path: string; groups: ReadonlyArray<readonly [string, string]>; tenants?: ReadonlyArray<readonly [string, string]> }) {
-  const [filters, setFilters] = useFilters("action", "person", "tenant", "from", "to");
+/** `customers`: records can be narrowed to one customer, whoever did it. */
+export function Audit({ path, groups, tenants, customers }: { path: string; groups: ReadonlyArray<readonly [string, string]>; customers?: boolean; tenants?: ReadonlyArray<readonly [string, string]> }) {
+  const [filters, setFilters] = useFilters("action", "person", "tenant", "customer", "from", "to");
   const names = useNames();
   const person = UUID.test(filters.person) ? filters.person : "";
   const records = usePages<AuditRecord>(path, {
     action: /^[a-z_.]+\*?$/.test(filters.action) ? filters.action : "",
     actorId: person,
     tenantId: tenants && filters.tenant,
+    customerId: customers && UUID.test(filters.customer) ? filters.customer : "",
     from: filters.from && startOf(filters.from),
     to: filters.to && startOf(filters.to, 1),
   });
@@ -53,7 +57,7 @@ export function Audit({ path, groups, tenants }: { path: string; groups: Readonl
       actions={
         <>
           {any && (
-            <Button tone="ghost" onClick={() => setFilters({ action: "", person: "", tenant: "", from: "", to: "" })}>
+            <Button tone="ghost" onClick={() => setFilters({ action: "", person: "", tenant: "", customer: "", from: "", to: "" })}>
               Clear filters
             </Button>
           )}
@@ -103,6 +107,21 @@ export function Audit({ path, groups, tenants }: { path: string; groups: Readonl
                   </option>
                 ))}
               </select>
+            )}
+          </Labeled>
+        )}
+        {customers && (
+          <Labeled label="Customer">
+            {(props) => (
+              // The key empties the field when the filters are cleared.
+              <input
+                {...props}
+                key={filters.customer}
+                className="field"
+                placeholder="Customer id"
+                defaultValue={filters.customer}
+                onChange={(e) => (UUID.test(e.target.value.trim()) || !e.target.value) && setFilters({ customer: e.target.value.trim() })}
+              />
             )}
           </Labeled>
         )}
@@ -159,6 +178,7 @@ function Record({ record: r, tenant, onAction }: { record: AuditRecord; tenant?:
               ["Reason", r.reason],
               ["By", <span key="by">{ACTORS[r.actorType] ?? humanize(r.actorType)}: <Person id={r.actorId} /></span>],
               ["About", r.target ? UUID.test(r.target) ? <Id value={r.target} /> : r.target : null],
+              r.customerId && r.customerId !== r.target && ["Customer", <Id key="c" value={r.customerId} />],
               r.tenantId && ["Partner", tenant ?? <Id value={r.tenantId} />],
               ["Action", <button key="a" type="button" onClick={onAction} className="font-mono text-[13px] underline decoration-line-strong underline-offset-4" title="Show only this action">{r.action}</button>],
               ["Request", <Id key="r" value={r.requestId} />],

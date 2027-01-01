@@ -12,6 +12,7 @@ export const APPROVAL_ACTIONS: Record<string, string> = {
   "tenant.float.payout": "Pay money out of the float",
   "tenant.float.payout.cancel": "Cancel a payout",
   "tenant.fee_share.pay": "Pay the share of the fees",
+  "api_key.limit.raise": "Raise the daily limit of an API key",
   "operation.settle": "Finish an unclear operation",
   "reconciliation.confirm": "Confirm a difference as money of TRAVLS",
   "staff.privileged_access": "Give privileged access",
