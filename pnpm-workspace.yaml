@@ -1,0 +1,5 @@
+# Makes this folder its own root, so it installs alone.
+packages: []
+ignoredBuiltDependencies:
+  - sharp
+  - unrs-resolver
