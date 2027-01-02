@@ -1,7 +1,7 @@
 "use client";
 import { ShieldCheck } from "lucide-react";
 import { useState } from "react";
-import { type ApiError, get } from "@/core/api";
+import { type ApiError, get, toApiError } from "@/core/api";
 import { useData, useFilters, usePages } from "@/core/data";
 import { count, humanize } from "@/core/format";
 import { formatMinor } from "@/core/money";
@@ -44,7 +44,7 @@ export function LedgerTab() {
   const [busy, setBusy] = useState(false);
   async function check() {
     setBusy(true);
-    setChecked(await get<Checked>(`${api}/ledger/check`).catch((e: ApiError) => e));
+    setChecked(await get<Checked>(`${api}/ledger/check`).catch(toApiError));
     setBusy(false);
   }
   const invalid = operation.trim() !== "" && !UUID.test(operation.trim());

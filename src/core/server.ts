@@ -128,6 +128,11 @@ export async function renewTokens(request: NextRequest): Promise<Tokens | NextRe
     method: "POST",
     body: JSON.stringify({ refreshToken }),
   });
-  if (!answer.ok) return answer;
-  return ((await answer.json()) as { data: Tokens }).data;
+  return answer.ok ? readTokens(answer) : answer;
+}
+/** An answer without tokens must not become cookies that do not work. */
+export async function readTokens(answer: NextResponse): Promise<Tokens | NextResponse> {
+  const { data } = ((await answer.json().catch(() => null)) ?? {}) as { data?: Partial<Tokens> | null };
+  const { accessToken, refreshToken, expiresIn } = data ?? {};
+  return typeof accessToken === "string" && typeof refreshToken === "string" && typeof expiresIn === "number" ? { accessToken, refreshToken, expiresIn } : unreachable();
 }

@@ -2,7 +2,7 @@
 import { Clock3 } from "lucide-react";
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import useSWR from "swr";
-import { type ApiError, local, onBlocked, onClock, renew, toSignIn } from "./api";
+import { ApiError, local, onBlocked, onClock, renew, toSignIn } from "./api";
 import { time } from "./format";
 import type { Clock, Me } from "./types";
 import { Button, ErrorNotice } from "./ui";
@@ -79,7 +79,7 @@ function SessionEnd({ clock: first }: { clock: Clock }) {
           else setWarning(latestEnd - latest.now < 5 * MINUTE ? { at: latestEnd - offset.current, idle: latest.idleUntil < latest.endsAt } : null);
         } else setWarning(null);
       } catch (error) {
-        if ((error as ApiError).status === 401) toSignIn();
+        if (error instanceof ApiError && error.status === 401) toSignIn();
       } finally {
         working = false;
       }

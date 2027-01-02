@@ -2,7 +2,7 @@
 import { Plus } from "lucide-react";
 import { useState } from "react";
 import { useActions } from "@/core/action";
-import { type ApiError, post } from "@/core/api";
+import { type ApiError, post, toApiError } from "@/core/api";
 import { useData } from "@/core/data";
 import { useSession } from "@/core/session";
 import { Button, Card, CopyLine, Empty, ErrorNotice, Load, NOT_ALLOWED, State, When } from "@/core/ui";
@@ -81,7 +81,7 @@ function DomainRow({ domain: d, onChange, mayCheck }: { domain: Domain; onChange
       else setMissing(true);
       await onChange();
     } catch (e) {
-      setError(e as ApiError);
+      setError(toApiError(e));
     }
     setBusy(false);
   }
