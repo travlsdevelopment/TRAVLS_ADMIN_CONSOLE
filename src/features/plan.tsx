@@ -121,7 +121,7 @@ export function Availability({ plan, you }: { plan: Omit<Plan, "branding">; you?
           );
         })}
       </ul>
-      {plan.compliance.kycMode === "BLOCKED" && <p className="mt-4 text-[13px] text-warn">Verification is blocked, so no new customer can get that far.</p>}
+      {plan.compliance.kycMode === "BLOCKED" && <p className="mt-4 text-[13px] text-warn">Verification is blocked, so no new customer can get a card. The wallet works without it.</p>}
     </Card>
   );
 }
