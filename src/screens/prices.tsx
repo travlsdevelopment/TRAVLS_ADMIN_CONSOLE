@@ -6,7 +6,7 @@ import { formatMinor, fromCents, percentOf, priceFor, toBps } from "@/core/money
 import { useSession } from "@/core/session";
 import { Badge, Button, Card, Empty, ErrorNotice, Facts, Loading, None, NOT_ALLOWED, Notice, useUnsaved } from "@/core/ui";
 import { operationName, PARTNER_PRICED, text } from "@/core/words";
-import { type CardPrice, type OperationPrice, PriceTable } from "@/features/plan";
+import { type CardPrice, type FeeRule, feeRows, type NameOf, type OperationPrice, PriceTable } from "@/features/plan";
 import { AMOUNT, Cell, cents, EditButtons, ExampleAmount, PERCENT, RuleRow } from "@/features/rules";
 import { cardProductRows, operationPriceRows } from "./compare";
 import { type CardProps, useSave } from "./save";
@@ -25,6 +25,11 @@ interface CatalogItem {
   problem: string | null;
 }
 const useCatalog = (wanted = true) => useData<{ items: CatalogItem[] }>(wanted ? "admin/card-products" : null);
+/** Names of card products. Without an answer of the provider, the ids are shown. */
+export function useCardNames(wanted = true): NameOf {
+  const items = useCatalog(wanted).data?.items;
+  return (id) => items?.find((i) => i.productId === id)?.name ?? id;
+}
 const problemText = text({
   NOT_VIRTUAL: "Only virtual cards can be sold",
   NOT_USD: "Only cards in US dollars can be sold",
@@ -350,4 +355,9 @@ export function CardProductsChange({ from, to }: { from: CardPrice[]; to: CardPr
       )}
     </div>
   );
+}
+/** For the second person, with the names of the cards when fees differ between them. */
+export function FeesChange({ from, to }: { from: FeeRule[]; to: FeeRule[] }) {
+  const nameOf = useCardNames([...from, ...to].some((f) => f.productId !== undefined));
+  return <Changes rows={feeRows(from, to, nameOf)} />;
 }

@@ -10,7 +10,7 @@ import { BrandingEditor } from "@/features/branding";
 import { Availability, type LimitRule, LimitTable } from "@/features/plan";
 import { AMOUNT, Cell, cents, EditButtons, FeesEditor, operations, RuleRow } from "@/features/rules";
 import { type Compliance, complianceRows, type Configuration, floatRows, LIMIT_FIELDS, limitRows, minimumText, productRows } from "./compare";
-import { CardProductsCard, OperationPricesCard } from "./prices";
+import { CardProductsCard, OperationPricesCard, useCardNames } from "./prices";
 import { type CardProps, useSave } from "./save";
 import { useTenant } from "./tenant";
 
@@ -176,11 +176,13 @@ const find = <T extends { operation: string }>(rules: T[], operation: string) =>
 function FeesCard({ from, now }: CardProps) {
   const { can } = useSession();
   const save = useSave(from);
+  const nameOf = useCardNames();
   return (
     <FeesEditor
       plan={now}
+      nameOf={nameOf}
       mayEdit={can("tenant.fee.update")}
-      about="On top of the amount, in US dollars. All of it belongs to the partner, which can also change it alone in its portal. Here, a change needs a second person."
+      about="On top of the amount, in US dollars, for each card. All of it belongs to the partner, which can also change it alone in its portal. Here, a change needs a second person."
       onSave={({ rows, fees, onlyRemoved, done }) => save({ area: "fees", rows, second: !onlyRemoved, body: { configVersion: now.configVersion, fees }, done })}
     />
   );

@@ -36,6 +36,8 @@ export function toBps(text: string): number | undefined {
 
 export interface FeeRule {
   operation: string;
+  /** Only for this card product. Without it: for every card that has no own fee. See `fees.ts`. */
+  productId?: string;
   currency: string;
   fixedMinor: string;
   percentBps: number;
