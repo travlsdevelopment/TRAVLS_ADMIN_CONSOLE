@@ -41,13 +41,13 @@ export interface FeeRule {
   percentBps: number;
   minMinor: string | null;
   maxMinor: string | null;
-  partnerShareBps: number;
 }
-/** As the backend does it: the percentage half up, the share of the partner down. */
-export function feeFor(rule: FeeRule, minor: bigint): { fee: bigint; partner: bigint } {
+/** What the customer pays, as the backend does it: the percentage half up. All of it is for the partner. */
+export function feeFor(rule: FeeRule, minor: bigint): bigint {
   let part = (minor * BigInt(rule.percentBps) + 5_000n) / 10_000n;
   if (rule.minMinor !== null && part < BigInt(rule.minMinor)) part = BigInt(rule.minMinor);
   if (rule.maxMinor !== null && part > BigInt(rule.maxMinor)) part = BigInt(rule.maxMinor);
-  const fee = BigInt(rule.fixedMinor) + part;
-  return { fee, partner: (fee * BigInt(rule.partnerShareBps)) / 10_000n };
+  return BigInt(rule.fixedMinor) + part;
 }
+/** What the partner pays TRAVLS, as the backend does it: the percentage is rounded up to a cent. */
+export const priceFor = (fixedMinor: string, percentBps: number, minor: bigint) => BigInt(fixedMinor) + (minor * BigInt(percentBps) + 9_999n) / 10_000n;

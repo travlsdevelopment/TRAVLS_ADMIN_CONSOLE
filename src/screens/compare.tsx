@@ -2,8 +2,8 @@
 import type { Row } from "@/core/changes";
 import { count, humanize } from "@/core/format";
 import { formatMinor, percentOf } from "@/core/money";
-import { KYC_MODES, OPERATIONS, operationName, PRODUCTS, type KycMode, type Product } from "@/core/words";
-import { type Branding, type FeeRule, feeText, type LimitRule, type Products } from "@/features/plan";
+import { KYC_MODES, OPERATIONS, operationName, PARTNER_PRICED, PRODUCTS, type KycMode, type Product } from "@/core/words";
+import { type Branding, type CardPrice, type FeeRule, feeRows, type LimitRule, type OperationPrice, priceText, type Products } from "@/features/plan";
 
 export interface Compliance {
   kycMode: KycMode;
@@ -23,8 +23,13 @@ export interface Settings {
   branding: Branding;
   /** `null` until it was agreed. Versions from before this setting do not have it. */
   float?: FloatPolicy | null;
+  /** What the partner may sell and what it pays TRAVLS. Older versions have neither. */
+  cardProducts?: CardPrice[];
+  operationPrices?: OperationPrice[];
 }
 export interface Configuration extends Settings {
+  cardProducts: CardPrice[];
+  operationPrices: OperationPrice[];
   tenantId: string;
   configVersion: number;
 }
@@ -41,14 +46,22 @@ export const complianceRows = (from: Compliance, to: Compliance) =>
     row("Level", from.verificationLevel, to.verificationLevel),
     row("Approval reference", from.approvalReference, to.approvalReference),
   ]);
-export const feeRows = (from: FeeRule[], to: FeeRule[]) =>
+/** Until 2 January 2027 fees were shared with TRAVLS, so old versions have a share. Newer ones have none to compare with. */
+type OldFeeRule = FeeRule & { partnerShareBps?: number };
+const shareRows = (from: OldFeeRule[], to: OldFeeRule[]) =>
   changed(
     operations.flatMap((o) => {
-      const [a, b] = [at(from, o), at(to, o)];
-      const share = (r?: FeeRule) => (r ? `${percentOf(r.partnerShareBps)}%` : null);
-      return [row(operationName(o), feeText(a), feeText(b)), row(`${operationName(o)}: share of the partner`, share(a), share(b))];
+      const [a, b] = [at(from, o)?.partnerShareBps, at(to, o)?.partnerShareBps];
+      return a === undefined || b === undefined ? [] : [row(`${operationName(o)}: share of the partner`, `${percentOf(a)}%`, `${percentOf(b)}%`)];
     }),
   );
+const cardPriceText = (p?: CardPrice) => (p ? `${formatMinor(p.issuePriceMinor)} for a new card, ${percentOf(p.topupPriceBps)}% of a top-up` : "Not allowed");
+export const cardProductRows = (from: CardPrice[], to: CardPrice[], nameOf: (id: string) => string = (id) => id) =>
+  changed([...new Set([...from, ...to].map((p) => p.productId))].map((id) => row(nameOf(id), ...([from, to].map((list) => cardPriceText(list.find((p) => p.productId === id))) as [string, string]))));
+export const operationPriceRows = (from: OperationPrice[], to: OperationPrice[]) => {
+  const show = (p?: OperationPrice) => (p ? priceText(p) : "Not available");
+  return changed(PARTNER_PRICED.map((o) => row(operationName(o), show(at(from, o)), show(at(to, o)))));
+};
 export const LIMIT_FIELDS = [
   ["minPerOperationMinor", "Lowest for one operation"],
   ["maxPerOperationMinor", "Highest for one operation"],
@@ -79,11 +92,16 @@ export const brandingRows = (from: Branding, to: Branding) =>
     ...(["name", "primaryColor", "secondaryColor", "supportEmail"] as const).map((key) => row(humanize(key), from[key], to[key])),
     row("Logo", from.logoId?.slice(0, 8) ?? null, to.logoId?.slice(0, 8) ?? null),
   ]);
+/** The same operations have several kinds of rows, so here each says which one it is. */
+const inGroup = (group: string, rows: Row[]) => rows.map(([label, ...rest]): Row => [`${label}: ${group.toLowerCase()}`, ...rest]);
 /** Everything that differs between two versions. */
 export const settingsRows = (from: Settings, to: Settings) => [
   ...productRows(from.products, to.products),
   ...complianceRows(from.compliance, to.compliance),
-  ...feeRows(from.fees, to.fees),
+  ...cardProductRows(from.cardProducts ?? [], to.cardProducts ?? []),
+  ...inGroup("Price of the partner", operationPriceRows(from.operationPrices ?? [], to.operationPrices ?? [])),
+  ...inGroup("Fee of customers", feeRows(from.fees, to.fees)),
+  ...shareRows(from.fees, to.fees),
   ...limitRows(from.limits, to.limits),
   ...floatRows(from.float, to.float),
   ...brandingRows(from.branding, to.branding),
