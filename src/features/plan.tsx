@@ -1,6 +1,7 @@
 "use client";
 import { CircleCheck, CircleMinus } from "lucide-react";
 import type { Row } from "@/core/changes";
+import { changedFees, feeOf, isCardFee, ownFee } from "@/core/fees";
 import { count } from "@/core/format";
 import { formatMinor, percentOf, priceFor, type FeeRule } from "@/core/money";
 import { Badge, Card } from "@/core/ui";
@@ -68,17 +69,25 @@ const CELL = "px-5 py-3 text-right";
 
 export const priceText = ({ fixedMinor, percentBps }: Pick<OperationPrice, "fixedMinor" | "percentBps">) =>
   [fixedMinor !== "0" && formatMinor(fixedMinor), percentBps > 0 && `${percentOf(percentBps)}%`].filter(Boolean).join(" + ") || "$0.00";
-export const feeRows = (from: FeeRule[], to: FeeRule[]): Row[] =>
-  names
-    .map((o): Row => {
-      const [a, b] = [from, to].map((rules) => feeText(rules.find((r) => r.operation === o)));
-      return [operationName(o), a, b, a !== b];
-    })
-    .filter((r) => r[3]);
+/** The name of a card product, or its id while the name is not known. */
+export type NameOf = (productId: string) => string;
+const idOnly: NameOf = (id) => id;
+/** The fee for cards without an own one. TRAVLS can allow another card at any time. */
+export const ANY_OTHER = "Any other card";
+export const feeRows = (from: FeeRule[], to: FeeRule[], nameOf: NameOf = idOnly): Row[] => {
+  const several = [...from, ...to].some((f) => f.productId !== undefined);
+  return changedFees(from, to)
+    .sort((a, b) => names.indexOf(a.operation) - names.indexOf(b.operation))
+    .map(({ operation, productId, before, after }): Row => {
+      const card = productId !== undefined ? nameOf(productId) : several && isCardFee(operation) ? ANY_OTHER.toLowerCase() : undefined;
+      return [card ? `${operationName(operation)}, ${card}` : operationName(operation), feeText(before), feeText(after), true];
+    });
+};
 
 type Prices = Pick<Plan, "cardProducts" | "operationPrices">;
-/** What TRAVLS charges the partner for this amount. With several card products, the highest. Undefined: no price, so not available. */
-export function chargeFor({ cardProducts, operationPrices }: Prices, operation: string, minor: bigint): bigint | undefined {
+/** What TRAVLS charges the partner for this amount. Without a `productId`, the highest of all cards. Undefined: no price, so not available. */
+export function chargeFor({ cardProducts: all, operationPrices }: Prices, operation: string, minor: bigint, productId?: string): bigint | undefined {
+  const cardProducts = productId === undefined ? all : all.filter((p) => p.productId === productId);
   const charges =
     operation === "CARD_ISSUE"
       ? cardProducts.map((p) => BigInt(p.issuePriceMinor))
@@ -86,6 +95,13 @@ export function chargeFor({ cardProducts, operationPrices }: Prices, operation: 
         ? cardProducts.map((p) => priceFor("0", p.topupPriceBps, minor))
         : operationPrices.filter((p) => p.operation === operation).map((p) => priceFor(p.fixedMinor, p.percentBps, minor));
   return charges.length ? charges.reduce((a, b) => (a > b ? a : b)) : undefined;
+}
+
+/** With a fee for some cards only, the others cannot be used. */
+function missingFees({ fees, cardProducts }: Pick<Plan, "fees" | "cardProducts">, operation: string) {
+  const without = isCardFee(operation) ? cardProducts.filter(({ productId }) => !feeOf(fees, { operation, productId })).length : 0;
+  if (without && without < cardProducts.length) return `No fee for ${without} of ${cardProducts.length} cards`;
+  return (without > 0 || (!cardProducts.length || !isCardFee(operation) ? !ownFee(fees, { operation }) : false)) && "No fee for customers";
 }
 
 /** Everything that has to be there before customers can do something, and what is missing. */
@@ -98,7 +114,7 @@ export function Availability({ plan, you }: { plan: Omit<Plan, "branding">; you?
           const missing = [
             !plan.products[product].enabled && `${PRODUCTS[product][0]} is off`,
             chargeFor(plan, o, 0n) === undefined && (o === "CARD_ISSUE" || o === "CARD_TOPUP" ? "No card product" : `No price for ${you ? "you" : "the partner"}`),
-            !plan.fees.some((f) => f.operation === o) && "No fee for customers",
+            missingFees(plan, o),
             !plan.limits.some((l) => l.operation === o) && "No limits",
           ].filter((text) => text !== false);
           const Icon = missing.length ? CircleMinus : CircleCheck;
@@ -147,15 +163,50 @@ function OperationTable({ head, keys, text }: { head: string; keys: readonly str
     </table>
   );
 }
-export const FeeTable = ({ fees }: { fees: FeeRule[] }) => (
-  <OperationTable
-    head="The customer pays"
-    keys={names}
-    text={(key) => {
-      const rule = fees.find((f) => f.operation === key);
-      return rule && feeText(rule);
-    }}
-  />
+/** What belongs together on the screen: each card, any other card, and the wallet. */
+export interface FeeGroup {
+  title: string;
+  about?: string;
+  productId?: string;
+  operations: string[];
+}
+export function feeGroups({ cardProducts, operationPrices }: Prices, nameOf: NameOf, you?: boolean): FeeGroup[] {
+  const cards = names.filter(isCardFee);
+  const back = operationPrices.find((p) => p.operation === "CARD_WITHDRAW");
+  return [
+    ...cardProducts.map((p) => ({
+      title: nameOf(p.productId),
+      about: `${you ? "You pay" : "The partner pays"} TRAVLS ${formatMinor(p.issuePriceMinor)} for a new card, ${percentOf(p.topupPriceBps)}% of a top-up${back ? ` and ${priceText(back)} for card to wallet` : ""}.`,
+      productId: p.productId,
+      operations: cards,
+    })),
+    cardProducts.length ? { title: ANY_OTHER, about: `For a card that TRAVLS allows later, until ${you ? "you set" : "it has"} its own fee.`, operations: cards } : { title: "All cards", operations: cards },
+    { title: "Wallet", operations: names.filter((o) => !isCardFee(o)) },
+  ];
+}
+export const FeeGroupHead = ({ group }: { group: FeeGroup }) => (
+  <div className="border-b border-line bg-sunken/60 px-5 py-3">
+    <h3 className="font-medium">{group.title}</h3>
+    {group.about && <p className="mt-0.5 text-[13px] text-muted">{group.about}</p>}
+  </div>
+);
+/** A section for each card, with the fee that counts for it. */
+export const FeeTable = ({ fees, groups }: { fees: FeeRule[]; groups: FeeGroup[] }) => (
+  <div>
+    {groups.map((group) => (
+      <section key={group.productId ?? group.title} className="border-b border-line last:border-0">
+        <FeeGroupHead group={group} />
+        <OperationTable
+          head="The customer pays"
+          keys={group.operations}
+          text={(operation) => {
+            const rule = feeOf(fees, { operation, productId: group.productId });
+            return rule && feeText(rule);
+          }}
+        />
+      </section>
+    ))}
+  </div>
 );
 export const PriceTable = ({ prices, you }: { prices: OperationPrice[]; you?: boolean }) => (
   <OperationTable
@@ -168,7 +219,7 @@ export const PriceTable = ({ prices, you }: { prices: OperationPrice[]; you?: bo
   />
 );
 /** For partners: without what the provider charges, which they never see. */
-export function CardPriceTable({ products }: { products: CardPrice[] }) {
+export function CardPriceTable({ products, nameOf = idOnly }: { products: CardPrice[]; nameOf?: NameOf }) {
   return (
     <table className="rows w-full text-left">
       <thead>
@@ -181,7 +232,13 @@ export function CardPriceTable({ products }: { products: CardPrice[] }) {
       <tbody>
         {products.map((p) => (
           <tr key={p.productId} className="border-b border-line last:border-0">
-            <td className="px-5 py-3 font-mono text-[13px] wrap-anywhere">{p.productId}</td>
+            <td className="px-5 py-3">
+              {/* On phones a cell is a row, so both lines need one box. */}
+              <div className="min-w-0">
+                {nameOf(p.productId) !== p.productId && <span className="block">{nameOf(p.productId)}</span>}
+                <span className="block font-mono text-xs font-normal wrap-anywhere text-muted">{p.productId}</span>
+              </div>
+            </td>
             <td data-label="New card" className={CELL}>{formatMinor(p.issuePriceMinor)}</td>
             <td data-label="Each top-up" className={CELL}>{percentOf(p.topupPriceBps)}%</td>
           </tr>

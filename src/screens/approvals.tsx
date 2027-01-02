@@ -15,7 +15,7 @@ import { PeopleProvider, Person } from "@/features/people";
 import { type CardPrice, type FeeRule, feeRows, type LimitRule, type OperationPrice, type Products } from "@/features/plan";
 import { APPROVAL_ACTIONS } from "@/words";
 import { cardProductRows, type Compliance, complianceRows, type FloatPolicy, floatRows, limitRows, operationPriceRows, productRows } from "./compare";
-import { CardProductsChange } from "./prices";
+import { CardProductsChange, FeesChange } from "./prices";
 
 interface Approval {
   id: string;
@@ -202,7 +202,9 @@ function describe(a: Approval, tenant: Company | undefined): ReactNode | null {
       case "tenant.configuration.compliance":
         return <Changes rows={complianceRows(sides.from! as Compliance, sides.to! as Compliance)} />;
       case "tenant.configuration.fees":
-        return <Changes rows={feeRows(sides.from! as FeeRule[], sides.to! as FeeRule[])} />;
+        // Fails here and not while it is drawn, when a value cannot be read.
+        feeRows(sides.from! as FeeRule[], sides.to! as FeeRule[]);
+        return <FeesChange from={sides.from! as FeeRule[]} to={sides.to! as FeeRule[]} />;
       case "tenant.configuration.cardProducts": {
         const [from, to] = [sides.from! as CardPrice[], sides.to! as CardPrice[]];
         if (!known("from", "to") || !onlyHas(from, "productId", "issuePriceMinor", "topupPriceBps") || !onlyHas(to, "productId", "issuePriceMinor", "topupPriceBps")) return null;

@@ -1,10 +1,11 @@
 "use client";
 import { type ReactNode, useState } from "react";
 import type { Row } from "@/core/changes";
+import { feeKey, feeOf, feesToSave, isCardFee, onlyRemoved } from "@/core/fees";
 import { feeFor, formatMinor, fromCents, percentOf, toBps, toCents } from "@/core/money";
 import { Button, Card, cx, Labeled, NOT_ALLOWED, Switch, useUnsaved } from "@/core/ui";
 import { OPERATIONS, operationName } from "@/core/words";
-import { chargeFor, type FeeRule, feeRows, FeeTable, type Plan } from "./plan";
+import { ANY_OTHER, chargeFor, FeeGroupHead, feeGroups, type FeeRule, feeRows, FeeTable, type NameOf, type Plan } from "./plan";
 
 export const operations = Object.keys(OPERATIONS);
 export const cents = (text: string, digits = 18) => {
@@ -70,7 +71,7 @@ const feeDraft = (r?: FeeRule): FeeDraft => ({
   min: r?.minMinor ? fromCents(r.minMinor) : "",
   max: r?.maxMinor ? fromCents(r.maxMinor) : "",
 });
-function checkFee(operation: string, d: FeeDraft): { rule?: FeeRule; errors: Partial<Record<keyof FeeDraft, string>> } {
+function checkFee(operation: string, productId: string | undefined, d: FeeDraft): { rule?: FeeRule; errors: Partial<Record<keyof FeeDraft, string>> } {
   const errors: Partial<Record<keyof FeeDraft, string>> = {};
   const fixed = cents(d.fixed);
   const percentBps = toBps(d.percent);
@@ -81,35 +82,39 @@ function checkFee(operation: string, d: FeeDraft): { rule?: FeeRule; errors: Par
   if (max === undefined) errors.max = AMOUNT;
   if (min && max && BigInt(min) > BigInt(max)) errors.max = "Not below the minimum";
   if (Object.keys(errors).length) return { errors };
-  return { errors, rule: { operation, currency: "USD", fixedMinor: fixed!, percentBps: percentBps!, minMinor: min!, maxMinor: max! } };
+  return { errors, rule: { operation, ...(productId !== undefined && { productId }), currency: "USD", fixedMinor: fixed!, percentBps: percentBps!, minMinor: min!, maxMinor: max! } };
 }
-/** The same rule as in the backend: only taking a fee away restricts. */
-const onlyRemoved = (from: FeeRule[], to: FeeRule[]) =>
-  to.every((r) =>
-    from.some((old) => old.operation === r.operation && old.fixedMinor === r.fixedMinor && old.percentBps === r.percentBps && old.minMinor === r.minMinor && old.maxMinor === r.maxMinor),
-  );
-
-/** What customers pay. The partner changes it alone; in the console it needs a second person. */
+/** What customers pay, for each card and in the wallet. The partner changes it alone; in the console it needs a second person. */
 export function FeesEditor({
   plan,
   mayEdit,
   about,
   you,
+  nameOf,
   onSave,
 }: {
   plan: Pick<Plan, "fees" | "cardProducts" | "operationPrices">;
   mayEdit: boolean;
   about: string;
   you?: boolean;
+  nameOf: NameOf;
   onSave: (change: { rows: Row[]; fees: FeeRule[]; onlyRemoved: boolean; done: () => void }) => void;
 }) {
   const [draft, setDraft] = useState<Record<string, FeeDraft> | null>(null);
   const [amount, setAmount] = useState("100.00");
-  const checked = draft && operations.filter((o) => draft[o]!.on).map((o) => checkFee(o, draft[o]!));
-  const fees = checked?.flatMap((c) => c.rule ?? []) ?? [];
+  const groups = feeGroups(plan, nameOf, you);
+  const cards = plan.cardProducts.map((p) => p.productId);
+  const fields = groups.flatMap(({ productId, operations: list }) => list.map((operation) => ({ operation, productId })));
+  // The settings can be loaded again with another card while somebody types.
+  const draftOf = (field: (typeof fields)[number]) => draft?.[feeKey(field)] ?? feeDraft(feeOf(plan.fees, field));
+  const checked = draft && fields.filter((f) => draftOf(f).on).map((f) => checkFee(f.operation, f.productId, draftOf(f)));
+  const written = checked?.flatMap((c) => c.rule ?? []) ?? [];
+  const fees = feesToSave(plan.fees, written, cards);
   const wrong = checked?.some((c) => !c.rule);
-  const rows = draft && !wrong ? feeRows(plan.fees, fees) : [];
-  useUnsaved(!!draft && (!!wrong || rows.length > 0));
+  const inVain = (field: (typeof fields)[number]) => field.productId !== undefined && !draftOf(field).on && draftOf({ operation: field.operation, productId: undefined }).on;
+  const stillOn = !!draft && fields.some(inVain);
+  const rows = draft && !wrong && !stillOn ? feeRows(plan.fees, fees, nameOf) : [];
+  useUnsaved(!!draft && (!!wrong || stillOn || rows.length > 0));
   const example = cents(amount);
   return (
     <Card
@@ -120,42 +125,62 @@ export function FeesEditor({
         draft ? (
           <EditButtons
             onUndo={() => setDraft(null)}
-            blocked={wrong ? "Correct the marked fields first" : !rows.length && "Nothing has changed"}
+            blocked={wrong || stillOn ? "Correct the marked fields first" : !rows.length && "Nothing has changed"}
             onSave={() => onSave({ rows, fees, onlyRemoved: onlyRemoved(plan.fees, fees), done: () => setDraft(null) })}
           />
         ) : (
-          mayEdit && <Button onClick={() => setDraft(Object.fromEntries(operations.map((o) => [o, feeDraft(plan.fees.find((f) => f.operation === o))])))}>Edit fees</Button>
+          mayEdit && <Button onClick={() => setDraft(Object.fromEntries(fields.map((f) => [feeKey(f), feeDraft(feeOf(plan.fees, f))])))}>Edit fees</Button>
         )
       }
     >
       {!draft ? (
-        <FeeTable fees={plan.fees} />
+        <FeeTable fees={plan.fees} groups={groups} />
       ) : (
         <>
           <ExampleAmount value={amount} onChange={setAmount} />
-          {operations.map((o) => {
-            const d = draft[o]!;
-            const { rule, errors } = checkFee(o, d);
-            const set = (part: Partial<FeeDraft>) => setDraft({ ...draft, [o]: { ...d, ...part } });
-            const fee = rule && example ? feeFor(rule, BigInt(example)) : undefined;
-            return (
-              <RuleRow key={o} label={operationName(o)} on={d.on} onSwitch={(on) => set({ on })}>
-                <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
-                  <Cell label="Fixed part" before="$" value={d.fixed} error={errors.fixed} onChange={(fixed) => set({ fixed })} />
-                  <Cell label="Percentage" after="%" value={d.percent} error={errors.percent} onChange={(percent) => set({ percent })} />
-                  <Cell label="Percentage at least" before="$" value={d.min} error={errors.min} onChange={(min) => set({ min })} />
-                  <Cell label="Percentage at most" before="$" value={d.max} error={errors.max} onChange={(max) => set({ max })} />
-                </div>
-                {fee !== undefined && <Result amount={example!} fee={fee} charge={chargeFor(plan, o, BigInt(example!))} several={o.startsWith("CARD_") && o !== "CARD_WITHDRAW" && plan.cardProducts.length > 1} you={you} />}
-              </RuleRow>
-            );
-          })}
+          {groups.map((group) => (
+            <section key={group.productId ?? group.title} className="border-b border-line last:border-0">
+              <FeeGroupHead group={group} />
+              {group.operations.map((operation) => {
+                const field = { operation, productId: group.productId };
+                const d = draftOf(field);
+                const { rule, errors } = checkFee(operation, group.productId, d);
+                const set = (part: Partial<FeeDraft>) => setDraft({ ...draft, [feeKey(field)]: { ...d, ...part } });
+                const fee = rule && example ? feeFor(rule, BigInt(example)) : undefined;
+                const anyCard = isCardFee(operation) && operation !== "CARD_WITHDRAW" && group.productId === undefined;
+                return (
+                  <RuleRow
+                    key={operation}
+                    label={operationName(operation)}
+                    about={inVain(field) ? <span className="text-warn">Switch it off under “{ANY_OTHER}” too. Otherwise that fee counts for this card.</span> : undefined}
+                    on={d.on}
+                    onSwitch={(on) => set({ on })}
+                  >
+                    <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
+                      <Cell label="Fixed part" before="$" value={d.fixed} error={errors.fixed} onChange={(fixed) => set({ fixed })} />
+                      <Cell label="Percentage" after="%" value={d.percent} error={errors.percent} onChange={(percent) => set({ percent })} />
+                      <Cell label="Percentage at least" before="$" value={d.min} error={errors.min} onChange={(min) => set({ min })} />
+                      <Cell label="Percentage at most" before="$" value={d.max} error={errors.max} onChange={(max) => set({ max })} />
+                    </div>
+                    {fee !== undefined &&
+                      (anyCard && cards.length ? (
+                        <p className="mt-3 text-[13px]">
+                          For {formatMinor(example!)} the customer pays <span className="font-medium">{formatMinor(fee)}</span>. <span className="text-muted">What TRAVLS charges depends on the card.</span>
+                        </p>
+                      ) : (
+                        <Result amount={example!} fee={fee} charge={chargeFor(plan, operation, BigInt(example!), group.productId)} you={you} />
+                      ))}
+                  </RuleRow>
+                );
+              })}
+            </section>
+          ))}
         </>
       )}
     </Card>
   );
 }
-function Result({ amount, fee, charge, several, you }: { amount: string; fee: bigint; charge?: bigint; several: boolean; you?: boolean }) {
+function Result({ amount, fee, charge, you }: { amount: string; fee: bigint; charge?: bigint; you?: boolean }) {
   const strong = (minor: bigint) => <span className="font-medium">{formatMinor(minor)}</span>;
   const rest = charge === undefined ? undefined : fee - charge;
   return (
@@ -165,17 +190,17 @@ function Result({ amount, fee, charge, several, you }: { amount: string; fee: bi
         <span className="text-muted">TRAVLS has no price for this yet, so it is not available.</span>
       ) : (
         <>
-          TRAVLS charges {you ? "you" : "the partner"} {several && "up to "}
+          TRAVLS charges {you ? "you" : "the partner"}{" "}
           {strong(charge!)}.{" "}
           <span className={rest < 0n ? "text-warn" : undefined}>
             {rest < 0n ? (
               <>
-                {you ? "You lose" : "The partner loses"} {several && "up to "}
+                {you ? "You lose" : "The partner loses"}{" "}
                 {strong(-rest)}.
               </>
             ) : (
               <>
-                {you ? "You keep" : "The partner keeps"} {several && "at least "}
+                {you ? "You keep" : "The partner keeps"}{" "}
                 {strong(rest)}.
               </>
             )}
