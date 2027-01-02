@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { access } from "@/access";
 import { ACCESS_COOKIE } from "@/core/cookie";
 import { whoAmI } from "@/core/me";
-import { callGateway, clearTokens, newClock, ok, renewTokens, storeTokens, wrongOrigin, type Tokens } from "@/core/server";
+import { callGateway, clearTokens, newClock, ok, readTokens, renewTokens, storeTokens, wrongOrigin } from "@/core/server";
 
 /** Who is signed in. */
 export async function GET(request: NextRequest) {
@@ -14,8 +14,8 @@ export async function POST(request: NextRequest) {
   if (wrong) return wrong;
   const answer = await callGateway(request, access.signIn, { method: "POST", body: await request.text() });
   if (!answer.ok) return answer;
-  const { data } = (await answer.json()) as { data: Tokens };
-  return storeTokens(ok(null), data, newClock(data));
+  const tokens = await readTokens(answer);
+  return tokens instanceof NextResponse ? tokens : storeTokens(ok(null), tokens, newClock(tokens));
 }
 /** Ends the session here and in the backend. */
 export async function DELETE(request: NextRequest) {

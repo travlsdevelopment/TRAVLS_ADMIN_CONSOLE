@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { QRCodeSVG } from "qrcode.react";
 import { useState } from "react";
-import { ApiError, local } from "./api";
+import { type ApiError, local, toApiError } from "./api";
 import { CodeInput, PasswordInput } from "./login-form";
 import { Button, buttonClass, CopyButton, ErrorNotice, Labeled, Notice } from "./ui";
 
@@ -17,7 +17,7 @@ export function InvitationForm() {
   const attempt = async (work: () => Promise<void>) => {
     setBusy(true);
     setError(null);
-    await work().catch((e: ApiError) => setError(e));
+    await work().catch((e: unknown) => setError(toApiError(e)));
     setBusy(false);
   };
   if (done)

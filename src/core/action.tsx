@@ -1,7 +1,7 @@
 "use client";
 import { CircleCheck, UsersRound } from "lucide-react";
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
-import { ApiError } from "./api";
+import { ApiError, toApiError } from "./api";
 import { toCents } from "./money";
 import { useSession } from "./session";
 import type { Pending } from "./types";
@@ -165,8 +165,8 @@ function ActionDialog({ action, close, say }: { action: Action; close: () => voi
       if (action.secret) return setSecret(action.secret(result));
       close();
       say(action.success ?? "Saved");
-    } catch (caught) {
-      if (!(caught instanceof ApiError)) throw caught;
+    } catch (error) {
+      const caught = toApiError(error);
       setError(caught);
       if (caught.code === "RATE_LIMITED") setLocked(Number(caught.details.retryAfterSeconds) || 10);
       if (caught.code === "FORBIDDEN") void reload();
@@ -199,7 +199,12 @@ function ActionDialog({ action, close, say }: { action: Action; close: () => voi
               busy={busy}
               onClick={async () => {
                 setBusy(true);
-                await action.onConflict!(values);
+                try {
+                  await action.onConflict!(values);
+                } catch (caught) {
+                  setError(toApiError(caught));
+                  setBusy(false);
+                }
               }}
             >
               Show the new state

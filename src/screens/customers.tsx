@@ -2,7 +2,7 @@
 import { Search } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { type ApiError, post } from "@/core/api";
+import { type ApiError, post, toApiError } from "@/core/api";
 import { useFilters, usePages } from "@/core/data";
 import { DataTable } from "@/core/table";
 import { Button, Card, ErrorNotice, Labeled, Notice, Recorded, RefreshButton, Select, State, When } from "@/core/ui";
@@ -33,7 +33,7 @@ export function CustomersTab() {
       const { id } = await post<{ id: string }>(`${api}/customers/find`, { [by]: value.trim() });
       router.push(`${base}/customers/${id}`);
     } catch (e) {
-      setError(e as ApiError);
+      setError(toApiError(e));
       setBusy(false);
     }
   }

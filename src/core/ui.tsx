@@ -483,7 +483,18 @@ export function Loading({ rows = 5 }: { rows?: number }) {
 }
 /** Loading, failure or content. */
 export function Load<T>({ from, children, rows }: { from: Pick<Result<T>, "data" | "error" | "refresh">; children: (data: T) => ReactNode; rows?: number }) {
-  if (from.data !== undefined) return <>{children(from.data)}</>;
+  if (from.data !== undefined)
+    return (
+      <>
+        {/* What was read before stays, but nobody should take it for the state of now. */}
+        {from.error && (
+          <div className="p-5">
+            <ErrorNotice error={from.error} retry={() => void from.refresh()} />
+          </div>
+        )}
+        {children(from.data)}
+      </>
+    );
   if (from.error)
     return from.error.code === "NOT_FOUND" ? (
       <Empty title="Not found" art="lost">It does not exist, or you may not see it.</Empty>

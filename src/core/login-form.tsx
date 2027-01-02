@@ -2,7 +2,7 @@
 import { Eye, EyeOff } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { ApiError, local } from "./api";
+import { type ApiError, local, toApiError } from "./api";
 import { Button, ErrorNotice, Labeled, Notice } from "./ui";
 
 export function CodeInput({ label, value, onChange }: { label: string; value: string; onChange: (value: string) => void }) {
@@ -76,8 +76,9 @@ export function LoginForm({ next, ended, askCompany }: { next?: string; ended?: 
       await local.signIn({ ...(askCompany && { company: company.trim().toLowerCase() }), email, password, code });
       window.location.assign(safe(next));
     } catch (caught) {
-      setError(caught as ApiError);
-      setWait(Number((caught as ApiError).details?.retryAfterSeconds) || 0);
+      const failed = toApiError(caught);
+      setError(failed);
+      setWait(Number(failed.details.retryAfterSeconds) || 0);
       set("code")("");
       setBusy(false);
     }

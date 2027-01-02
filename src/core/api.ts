@@ -1,4 +1,5 @@
 import { site } from "@/site";
+import { isUnclear, readAnswer } from "./answer";
 import type { Clock } from "./types";
 
 export class ApiError extends Error {
@@ -13,14 +14,20 @@ export class ApiError extends Error {
   }
   /** Nobody answered, so a change may or may not have happened. */
   get unknownOutcome(): boolean {
-    // Other codes with a status above 500 were written by the backend, and then nothing has changed.
-    return this.status === 0 || /^(INTERNAL_ERROR|GATEWAY_UNREACHABLE|HTTP_5\d\d)$/.test(this.code);
+    return isUnclear(this.status, this.code);
   }
   get fields(): Array<{ path: string; message: string }> {
     const { fields } = this.details;
     return Array.isArray(fields) ? (fields as Array<{ path: string; message: string }>) : [];
   }
 }
+
+/** For `catch`. A mistake of this page is shown like every other error, instead of nothing at all. */
+export const toApiError = (error: unknown): ApiError => {
+  if (error instanceof ApiError) return error;
+  console.error(error);
+  return new ApiError(0, "UNEXPECTED", "Something went wrong on this page.");
+};
 
 async function send<T>(method: string, url: string, body?: unknown): Promise<T> {
   let response: Response;
@@ -34,20 +41,10 @@ async function send<T>(method: string, url: string, body?: unknown): Promise<T> 
   } catch {
     throw new ApiError(0, "NO_CONNECTION", "There is no connection. Check your network.");
   }
-  const answer = (await response.json().catch(() => null)) as {
-    success?: boolean;
-    data?: T;
-    error?: { code: string; message: string; details?: Record<string, unknown> };
-    meta?: { requestId?: string };
-  } | null;
-  if (response.ok && answer?.success) return answer.data as T;
-  throw new ApiError(
-    response.status,
-    answer?.error?.code ?? `HTTP_${response.status}`,
-    answer?.error?.message ?? "Something went wrong.",
-    answer?.error?.details,
-    answer?.meta?.requestId ?? response.headers.get("x-request-id") ?? undefined,
-  );
+  const answer = readAnswer<T>(response.status, await response.json().catch(() => undefined));
+  if ("data" in answer) return answer.data;
+  const { code, message, details, requestId } = answer.failure;
+  throw new ApiError(response.status, code, message, details, requestId ?? response.headers.get("x-request-id") ?? undefined);
 }
 
 const clockListeners = new Set<(clock: Clock) => void>();

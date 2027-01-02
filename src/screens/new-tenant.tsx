@@ -2,7 +2,7 @@
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 import { useActions } from "@/core/action";
-import { ApiError, post } from "@/core/api";
+import { ApiError, post, toApiError } from "@/core/api";
 import { countryName } from "@/core/format";
 import { useSession } from "@/core/session";
 import type { Company } from "@/core/types";
@@ -66,7 +66,7 @@ export function NewTenantPage() {
       say("Tenant created");
       router.push(`/tenants/${tenant.id}`);
     } catch (e) {
-      setError(e as ApiError);
+      setError(toApiError(e));
       setBusy(false);
     }
   }

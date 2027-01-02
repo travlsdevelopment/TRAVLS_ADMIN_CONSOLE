@@ -34,6 +34,7 @@ const problemText = text({
   NOT_VIRTUAL: "Only virtual cards can be sold",
   NOT_USD: "Only cards in US dollars can be sold",
   NO_PRICE: "The provider names no price",
+  UNREADABLE: "A price or limit of the provider cannot be read",
   GONE: "The provider does not offer it any more",
 });
 /** The provider has raised its prices since. Then nobody can get this card. */
