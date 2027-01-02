@@ -8,6 +8,7 @@ import { useData } from "@/core/data";
 import { countryName } from "@/core/format";
 import { useSession } from "@/core/session";
 import { Badge, Button, Card, Empty, Facts, Id, Load, NOT_ALLOWED, Recorded, State, TextLink, When } from "@/core/ui";
+import { verificationHint } from "@/core/words";
 import { PeopleProvider, Person } from "@/features/people";
 import { restrictedBy } from "./customers";
 import { useTenant } from "./tenant";
@@ -102,6 +103,7 @@ export function CustomerTab() {
                     "Verification",
                     <span key="v" className="flex flex-wrap items-center gap-3">
                       <State kind="verification" value={c.verification} />
+                      {c.status === "ACTIVE" && verificationHint(c.verification) && <span className="order-last basis-full text-[13px] text-muted">{verificationHint(c.verification)}</span>}
                       {c.verification && can("kyc.read") && <TextLink href={`${base}/verification?customer=${c.id}`}>Show case</TextLink>}
                     </span>,
                   ],

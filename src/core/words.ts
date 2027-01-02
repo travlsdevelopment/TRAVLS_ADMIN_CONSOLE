@@ -17,6 +17,12 @@ const VERIFICATION: Words = {
   EXPIRED: ["Expired", "plain"],
   CANCELLED: ["Cancelled", "plain"],
 };
+/** What a customer who is not verified can do. `status`: as the backend gives it, null before the start. */
+export function verificationHint(status: string | null): string | undefined {
+  if (status === "APPROVED") return undefined;
+  if (status === "REJECTED" || status === "REQUIRES_RESUBMISSION" || status === "MANUAL_REVIEW") return "Wallet and cards are closed until the verification is approved.";
+  return "Cards need the verification. The wallet works without it, except after a refusal or a manual review.";
+}
 export const STATES = {
   tenant: {
     PENDING: ["Being set up", "plain"],
