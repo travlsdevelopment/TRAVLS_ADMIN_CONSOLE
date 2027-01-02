@@ -121,8 +121,14 @@ function Checklist() {
   const steps: Array<{ label: string; about: string; done: boolean | undefined; href?: string }> = [
     {
       label: "Set up the configuration",
-      about: "How customers are verified, products, fees and limits",
+      about: "How customers are verified, products and limits",
       done: configuration.data && configuration.data.compliance.kycMode !== "BLOCKED" && Object.values(configuration.data.products).some((p) => p.enabled),
+      href: `${base}/configuration`,
+    },
+    {
+      label: "Set the prices",
+      about: "What the partner pays TRAVLS. Without them, nothing is available",
+      done: configuration.data && (configuration.data.cardProducts.length > 0 || configuration.data.operationPrices.length > 0),
       href: `${base}/configuration`,
     },
     { label: "Verify a domain", about: "Not needed to start, but then sign-in works without the short name", done: domains.data?.some((d) => d.verificationStatus === "VERIFIED"), href: `${base}/domains` },

@@ -9,12 +9,13 @@ import { formatMinor } from "@/core/money";
 import { useSession } from "@/core/session";
 import type { Company } from "@/core/types";
 import { Badge, Button, Card, Empty, ErrorNotice, Facts, Id, Load, NOT_ALLOWED, Notice, PageHeader, RefreshButton, State, TextLink, When } from "@/core/ui";
-import { roleName } from "@/core/words";
+import { PARTNER_PRICED, roleName } from "@/core/words";
 import { Raw } from "@/features/audit";
 import { PeopleProvider, Person } from "@/features/people";
-import type { FeeRule, LimitRule, Products } from "@/features/plan";
+import { type CardPrice, type FeeRule, feeRows, type LimitRule, type OperationPrice, type Products } from "@/features/plan";
 import { APPROVAL_ACTIONS } from "@/words";
-import { type Compliance, complianceRows, feeRows, type FloatPolicy, floatRows, limitRows, productRows } from "./compare";
+import { cardProductRows, type Compliance, complianceRows, type FloatPolicy, floatRows, limitRows, operationPriceRows, productRows } from "./compare";
+import { CardProductsChange } from "./prices";
 
 interface Approval {
   id: string;
@@ -34,6 +35,8 @@ const PERMISSIONS: Record<string, string> = {
   "tenant.configuration.products": "tenant.product.update",
   "tenant.configuration.compliance": "tenant.kyc_policy.update",
   "tenant.configuration.fees": "tenant.fee.update",
+  "tenant.configuration.cardProducts": "tenant.fee.update",
+  "tenant.configuration.operationPrices": "tenant.fee.update",
   "tenant.configuration.limits": "tenant.limit.update",
   "tenant.configuration.float": "tenant.float.minimum.update",
   "tenant.float.fund": "tenant.float.fund",
@@ -181,6 +184,8 @@ function Request({ approval: a, refresh }: { approval: Approval; refresh: () => 
     </Card>
   );
 }
+/** Every item has exactly these fields, so nothing stays hidden. */
+const onlyHas = (list: object[], ...keys: string[]) => list.every((item) => Object.keys(item).length === keys.length && keys.every((key) => key in item));
 /** What exactly would happen. `null` for everything that cannot be shown completely: nobody should approve what they cannot read. */
 function describe(a: Approval, tenant: Company | undefined): ReactNode | null {
   const p = a.payload as Record<string, never> & Record<string, string | undefined>;
@@ -198,6 +203,19 @@ function describe(a: Approval, tenant: Company | undefined): ReactNode | null {
         return <Changes rows={complianceRows(sides.from! as Compliance, sides.to! as Compliance)} />;
       case "tenant.configuration.fees":
         return <Changes rows={feeRows(sides.from! as FeeRule[], sides.to! as FeeRule[])} />;
+      case "tenant.configuration.cardProducts": {
+        const [from, to] = [sides.from! as CardPrice[], sides.to! as CardPrice[]];
+        if (!known("from", "to") || !onlyHas(from, "productId", "issuePriceMinor", "topupPriceBps") || !onlyHas(to, "productId", "issuePriceMinor", "topupPriceBps")) return null;
+        // Fails here and not while it is drawn, when a value cannot be read.
+        cardProductRows(from, to);
+        return <CardProductsChange from={from} to={to} />;
+      }
+      case "tenant.configuration.operationPrices": {
+        const [from, to] = [sides.from! as OperationPrice[], sides.to! as OperationPrice[]];
+        if (!known("from", "to") || !onlyHas(from, "operation", "fixedMinor", "percentBps") || !onlyHas(to, "operation", "fixedMinor", "percentBps")) return null;
+        if (![...from, ...to].every((p) => (PARTNER_PRICED as readonly string[]).includes(p.operation))) return null;
+        return <Changes rows={operationPriceRows(from, to)} />;
+      }
       case "tenant.configuration.limits":
         return <Changes rows={limitRows(sides.from! as LimitRule[], sides.to! as LimitRule[])} />;
       case "tenant.configuration.float": {

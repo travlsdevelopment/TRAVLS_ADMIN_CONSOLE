@@ -97,6 +97,10 @@ export const OPERATIONS = {
   WALLET_WITHDRAW: "Withdraw coins",
 } as const;
 export const operationName = text(OPERATIONS);
+/** The product that has to be on for it. */
+export const PRODUCT_OF: Record<keyof typeof OPERATIONS, Product> = { CARD_ISSUE: "cards", CARD_TOPUP: "cards", CARD_WITHDRAW: "cards", WALLET_CONVERT: "wallet", WALLET_WITHDRAW: "wallet" };
+/** The partner pays TRAVLS one price for each. New cards and top-ups have a price for each card product. */
+export const PARTNER_PRICED = ["CARD_WITHDRAW", "WALLET_CONVERT", "WALLET_WITHDRAW"] as const;
 
 export const KYC_MODES = {
   BLOCKED: ["Blocked", "Nobody can be verified, and products with money stay off."],
@@ -112,11 +116,12 @@ export const DOMAIN_TYPES: Record<string, string> = {
   API: "API",
 };
 export const API_SCOPES: Record<string, readonly [string, string]> = {
-  "tenant.read": ["Read company and plan", "Company, products, fees and limits"],
+  "tenant.read": ["Read company and plan", "Company, products, prices, fees and limits"],
   "customer.create": ["Create customers", "And change their e-mail address"],
   "customer.read": ["Read customers", "Find them, with status and verification"],
   "customer.restrict": ["Restrict customers", "Stop new transactions. Only people can release"],
   "customer.export": ["Export customer data", "Everything that is stored about one customer"],
+  "customer.fee.update": ["Change customer fees", "What your customers pay. Works at once"],
   "kyc.read": ["Read verification", "Status, and the codes for the form"],
   "kyc.submit": ["Send verification", "Pictures and details of customers"],
   "customer.balance.read": ["Read wallets", "Balances of customers"],
@@ -152,7 +157,9 @@ export const eventName = text(EVENTS);
 export const AREAS: Record<string, string> = {
   PRODUCTS: "Products",
   KYC_POLICY: "Verification",
-  FEES: "Fees",
+  FEES: "Fees of customers",
+  CARD_PRODUCTS: "Card products",
+  OPERATION_PRICES: "Prices of the partner",
   LIMITS: "Limits",
   BRANDING: "Branding",
   FLOAT: "Minimum in the float",

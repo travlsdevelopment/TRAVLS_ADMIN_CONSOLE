@@ -1,19 +1,17 @@
 "use client";
 import Link from "next/link";
-import { type ReactNode, useState } from "react";
-import { isPending, useActions } from "@/core/action";
-import { put } from "@/core/api";
-import { Changes, type Row } from "@/core/changes";
-import { type Result, useData } from "@/core/data";
-
-import { feeFor, formatMinor, fromCents, percentOf, toBps, toCents } from "@/core/money";
+import { useState } from "react";
+import { useData } from "@/core/data";
+import { fromCents } from "@/core/money";
 import { useSession } from "@/core/session";
-import type { Pending } from "@/core/types";
 import { Button, buttonClass, Card, cx, Labeled, Facts, Load, NOT_ALLOWED, Notice, Switch, useUnsaved } from "@/core/ui";
-import { KYC_MODES, type KycMode, OPERATIONS, operationName, PRODUCTS, type Product } from "@/core/words";
+import { KYC_MODES, type KycMode, operationName, PRODUCTS, type Product } from "@/core/words";
 import { BrandingEditor } from "@/features/branding";
-import { type FeeRule, FeeTable, type LimitRule, LimitTable } from "@/features/plan";
-import { type Compliance, complianceRows, type Configuration, feeRows, floatRows, LIMIT_FIELDS, limitRows, minimumText, productRows } from "./compare";
+import { Availability, type LimitRule, LimitTable } from "@/features/plan";
+import { AMOUNT, Cell, cents, EditButtons, FeesEditor, operations, RuleRow } from "@/features/rules";
+import { type Compliance, complianceRows, type Configuration, floatRows, LIMIT_FIELDS, limitRows, minimumText, productRows } from "./compare";
+import { CardProductsCard, OperationPricesCard } from "./prices";
+import { type CardProps, useSave } from "./save";
 import { useTenant } from "./tenant";
 
 const NEEDS_KYC: Product[] = ["wallet", "cards", "payments"];
@@ -34,10 +32,13 @@ export function ConfigurationTab() {
             </Link>
           </div>
           {closed && <Notice tone="plain">{tenant.status === "CLOSED" ? "This tenant is closed. Only restrictions are still possible." : "This tenant is closing. Only restrictions and the minimum in the float can still be changed."}</Notice>}
+          <Availability plan={c} />
           <div className="grid items-start gap-6 xl:grid-cols-2">
             <ProductsCard from={configuration} now={c} />
             <VerificationCard from={configuration} now={c} />
           </div>
+          <CardProductsCard from={configuration} now={c} />
+          <OperationPricesCard from={configuration} now={c} />
           <FeesCard from={configuration} now={c} />
           <LimitsCard from={configuration} now={c} />
           <MinimumCard from={configuration} now={c} />
@@ -47,47 +48,6 @@ export function ConfigurationTab() {
     </Load>
   );
 }
-interface CardProps {
-  from: Result<Configuration>;
-  now: Configuration;
-}
-/** Shows old and new values, says whether a second person is needed, and sends. */
-function useSave(from: Result<Configuration>) {
-  const { api } = useTenant();
-  const { run } = useActions();
-  return ({ area, rows, second, body, warning, done }: { area: string; rows: Row[]; second: boolean; body: object; warning?: ReactNode; done: () => void }) =>
-    run<Configuration | Pending>({
-      title: "Check your change",
-      wide: true,
-      text: (
-        <div className="grid gap-4">
-          <Changes rows={rows} />
-          {warning}
-          {!second && <p className="text-muted">This works at once.</p>}
-        </div>
-      ),
-      second,
-      confirm: second ? "Ask for approval" : "Save",
-      send: ({ reason }) => put(`${api}/configuration/${area}`, { ...body, reason }),
-      after: async (result) => {
-        await from.refresh();
-        // Waiting for approval: the request has the new values, so nothing is left to do here.
-        if (result && (isPending(result) || "configVersion" in result)) done();
-      },
-      success: "Configuration saved",
-    });
-}
-const EditButtons = ({ onUndo, onSave, blocked }: { onUndo: () => void; onSave: () => void; blocked?: string | false }) => (
-  <>
-    <Button tone="ghost" onClick={onUndo}>
-      Undo
-    </Button>
-    <Button tone="primary" blocked={blocked} onClick={onSave}>
-      Check and save
-    </Button>
-  </>
-);
-
 function ProductsCard({ from, now }: CardProps) {
   const { can } = useSession();
   const save = useSave(from);
@@ -212,142 +172,17 @@ function VerificationCard({ from, now }: CardProps) {
   );
 }
 
-const operations = Object.keys(OPERATIONS);
 const find = <T extends { operation: string }>(rules: T[], operation: string) => rules.find((r) => r.operation === operation);
-const cents = (text: string) => {
-  const minor = toCents(text);
-  return minor !== undefined && minor.length <= 18 ? minor : undefined;
-};
-/** Write an amount, or the reason why it is none. */
-const AMOUNT = "An amount such as 1.50";
-/** A field in a tight grid, with its own label for each row. */
-function Cell({ label, value, error, onChange, before, after, disabled }: { label: string; value: string; error?: string; onChange: (value: string) => void; before?: string; after?: string; disabled?: boolean }) {
-  return (
-    <Labeled label={<span className="text-[13px] font-normal text-muted">{label}</span>} error={error}>
-      {(props) => (
-        <div className="relative">
-          {before && <span aria-hidden className="absolute inset-y-0 left-3 flex items-center text-muted">{before}</span>}
-          <input {...props} className={cx("field", before && "pl-7", after && "pr-8")} inputMode="decimal" autoComplete="off" disabled={disabled} value={value} onChange={(e) => onChange(e.target.value)} />
-          {after && <span aria-hidden className="absolute inset-y-0 right-3 flex items-center text-muted">{after}</span>}
-        </div>
-      )}
-    </Labeled>
-  );
-}
-function RuleRow({ operation, on, onSwitch, children }: { operation: string; on: boolean; onSwitch: (on: boolean) => void; children: ReactNode }) {
-  return (
-    <div className="border-b border-line px-5 py-3 last:border-0">
-      <Switch label={operationName(operation)} about={on ? undefined : "Not available"} checked={on} onChange={onSwitch} />
-      {on && <div className="pb-3">{children}</div>}
-    </div>
-  );
-}
-
-interface FeeDraft {
-  on: boolean;
-  fixed: string;
-  percent: string;
-  min: string;
-  max: string;
-  share: string;
-}
-const feeDraft = (r?: FeeRule): FeeDraft => ({
-  on: !!r,
-  fixed: r ? fromCents(r.fixedMinor) : "0.00",
-  percent: r ? percentOf(r.percentBps) : "0",
-  min: r?.minMinor ? fromCents(r.minMinor) : "",
-  max: r?.maxMinor ? fromCents(r.maxMinor) : "",
-  share: r ? percentOf(r.partnerShareBps) : "0",
-});
-function checkFee(operation: string, d: FeeDraft): { rule?: FeeRule; errors: Partial<Record<keyof FeeDraft, string>> } {
-  const errors: Partial<Record<keyof FeeDraft, string>> = {};
-  const fixed = cents(d.fixed);
-  const [percentBps, share] = [toBps(d.percent), toBps(d.share)];
-  const [min, max] = [d.min ? cents(d.min) : null, d.max ? cents(d.max) : null];
-  if (fixed === undefined) errors.fixed = AMOUNT;
-  if (percentBps === undefined) errors.percent = "0 to 100, two decimals";
-  if (share === undefined) errors.share = "0 to 100, two decimals";
-  if (min === undefined) errors.min = AMOUNT;
-  if (max === undefined) errors.max = AMOUNT;
-  if (min && max && BigInt(min) > BigInt(max)) errors.max = "Not below the minimum";
-  if (Object.keys(errors).length) return { errors };
-  return { errors, rule: { operation, currency: "USD", fixedMinor: fixed!, percentBps: percentBps!, minMinor: min!, maxMinor: max!, partnerShareBps: share! } };
-}
-/** The same rule as in the backend: only taking a price away works at once. */
-const feesOnlyRemoved = (from: FeeRule[], to: FeeRule[]) => to.every((r) => feeRows([find(from, r.operation)!].filter(Boolean), [r]).length === 0);
-
 function FeesCard({ from, now }: CardProps) {
   const { can } = useSession();
   const save = useSave(from);
-  const [draft, setDraft] = useState<Record<string, FeeDraft> | null>(null);
-  const [amount, setAmount] = useState("100.00");
-  const mayEdit = can("tenant.fee.update");
-  const checked = draft && operations.filter((o) => draft[o]!.on).map((o) => checkFee(o, draft[o]!));
-  const next = checked?.flatMap((c) => c.rule ?? []) ?? [];
-  const wrong = checked?.some((c) => !c.rule);
-  const rows = draft && !wrong ? feeRows(now.fees, next) : [];
-  useUnsaved(!!draft && (!!wrong || rows.length > 0));
-  const example = cents(amount);
   return (
-    <Card
-      flush
-      title="Fees"
-      about={mayEdit ? "On top of the amount, in US dollars. An operation without a fee is not available, and never free by accident." : NOT_ALLOWED}
-      actions={
-        draft ? (
-          <EditButtons
-            onUndo={() => setDraft(null)}
-            blocked={wrong ? "Correct the marked fields first" : !rows.length && "Nothing has changed"}
-            onSave={() =>
-              save({
-                area: "fees",
-                rows,
-                second: !feesOnlyRemoved(now.fees, next),
-                body: { configVersion: now.configVersion, fees: next },
-                done: () => setDraft(null),
-              })
-            }
-          />
-        ) : (
-          mayEdit && <Button onClick={() => setDraft(Object.fromEntries(operations.map((o) => [o, feeDraft(find(now.fees, o))])))}>Edit fees</Button>
-        )
-      }
-    >
-      {!draft ? (
-        <FeeTable fees={now.fees} />
-      ) : (
-        <>
-          <div className="flex flex-wrap items-center gap-3 border-b border-line bg-sunken/50 px-5 py-3">
-            <label htmlFor="example" className="text-muted">
-              Examples for an amount of $
-            </label>
-            <input id="example" className="field w-28" inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} />
-          </div>
-          {operations.map((o) => {
-            const d = draft[o]!;
-            const { rule, errors } = checkFee(o, d);
-            const set = (part: Partial<FeeDraft>) => setDraft({ ...draft, [o]: { ...d, ...part } });
-            const result = rule && example ? feeFor(rule, BigInt(example)) : undefined;
-            return (
-              <RuleRow key={o} operation={o} on={d.on} onSwitch={(on) => set({ on })}>
-                <div className="grid grid-cols-2 gap-4 md:grid-cols-5">
-                  <Cell label="Fixed part" before="$" value={d.fixed} error={errors.fixed} onChange={(fixed) => set({ fixed })} />
-                  <Cell label="Percentage" after="%" value={d.percent} error={errors.percent} onChange={(percent) => set({ percent })} />
-                  <Cell label="Percentage at least" before="$" value={d.min} error={errors.min} onChange={(min) => set({ min })} />
-                  <Cell label="Percentage at most" before="$" value={d.max} error={errors.max} onChange={(max) => set({ max })} />
-                  <Cell label="Share of the partner" after="%" value={d.share} error={errors.share} onChange={(share) => set({ share })} />
-                </div>
-                {result && (
-                  <p className="mt-3 text-[13px]">
-                    For {formatMinor(example!)} the customer pays <span className="font-medium">{formatMinor(result.fee)}</span>. The partner gets <span className="font-medium">{formatMinor(result.partner)}</span>.
-                  </p>
-                )}
-              </RuleRow>
-            );
-          })}
-        </>
-      )}
-    </Card>
+    <FeesEditor
+      plan={now}
+      mayEdit={can("tenant.fee.update")}
+      about="On top of the amount, in US dollars. All of it belongs to the partner, which can also change it alone in its portal. Here, a change needs a second person."
+      onSave={({ rows, fees, onlyRemoved, done }) => save({ area: "fees", rows, second: !onlyRemoved, body: { configVersion: now.configVersion, fees }, done })}
+    />
   );
 }
 
@@ -432,7 +267,7 @@ function LimitsCard({ from, now }: CardProps) {
           const d = draft[o]!;
           const { errors } = checkLimit(o, d);
           return (
-            <RuleRow key={o} operation={o} on={d.on} onSwitch={(on) => setDraft({ ...draft, [o]: { ...d, on } })}>
+            <RuleRow key={o} label={operationName(o)} on={d.on} onSwitch={(on) => setDraft({ ...draft, [o]: { ...d, on } })}>
               <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
                 {LIMIT_FIELDS.map(([key, label]) => (
                   <Cell

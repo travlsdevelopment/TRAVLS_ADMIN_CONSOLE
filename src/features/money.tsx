@@ -51,7 +51,7 @@ export function FloatParts({ float, you, actions }: { float: Float; you?: boolea
         <PartRows
           text={usd}
           parts={[
-            { label: you ? "Your part" : "The partner", value: BigInt(float.partnerMinor), note: "pays the fees of the provider" },
+            { label: you ? "Your part" : "The partner", value: BigInt(float.partnerMinor), note: "pays the prices of TRAVLS" },
             { label: you ? "Your customers" : "Customers", value: BigInt(float.customersMinor) },
             { label: you ? "Your fees" : "Fees of the partner", value: BigInt(float.partnerFeesMinor) },
             { label: you ? "TRAVLS fees" : "Fees of TRAVLS", value: BigInt(float.platformFeesMinor) },
@@ -68,7 +68,7 @@ export function FloatParts({ float, you, actions }: { float: Float; you?: boolea
 export function FeeShareCard({ shares, you, actions }: { shares: Result<FeeShares>; you?: boolean; actions?: ReactNode }) {
   const { data } = shares;
   return (
-    <Card flush title="Share of the fees" about={you ? "Your part of the fees becomes your own money in the float once a month." : "The partner's part of the fees becomes its own money once a month."} actions={actions}>
+    <Card flush title="Fees of customers" about={`What customers pay in fees becomes ${you ? "your" : "the partner's"} own money in the float once a month. For older operations, it is the share that was agreed then.`} actions={actions}>
       {data && (
         <div className="border-b border-line p-5">
           <Tiles>
@@ -81,10 +81,10 @@ export function FeeShareCard({ shares, you, actions }: { shares: Result<FeeShare
         </div>
       )}
       <DataTable
-        label="Paid shares"
+        label="Paid fees"
         from={{ ...shares, data: data?.items }}
         rowKey={(r) => r.id}
-        empty={{ title: "No share was paid yet" }}
+        empty={{ title: "No fees were paid yet" }}
         columns={[
           { head: "Until the end of", cell: (r) => month(r.month) },
           { head: "Paid", cell: (r) => <When value={r.paidAt} /> },

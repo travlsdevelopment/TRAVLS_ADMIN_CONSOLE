@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { feeFor, formatMinor, fromCents, toBps, toCents } from "./money.ts";
+import { feeFor, formatMinor, fromCents, priceFor, toBps, toCents } from "./money.ts";
 
 test("amounts above 2^53 stay exact", () => {
   assert.equal(formatMinor("9007199254740993"), "$90,071,992,547,409.93");
@@ -23,9 +23,14 @@ test("percentages", () => {
   assert.equal(toBps("100.01"), undefined);
 });
 test("fees are rounded like in the backend", () => {
-  const rule = { operation: "CARD_TOPUP", currency: "USD", fixedMinor: "100", percentBps: 150, minMinor: null, maxMinor: null, partnerShareBps: 5_000 };
-  assert.deepEqual(feeFor(rule, 10_000n), { fee: 250n, partner: 125n });
+  const rule = { operation: "CARD_TOPUP", currency: "USD", fixedMinor: "100", percentBps: 150, minMinor: null, maxMinor: null };
+  assert.equal(feeFor(rule, 10_000n), 250n);
   // 0.5 cents up; half of an odd fee down.
-  assert.deepEqual(feeFor({ ...rule, fixedMinor: "0", percentBps: 50 }, 100n), { fee: 1n, partner: 0n });
-  assert.deepEqual(feeFor({ ...rule, maxMinor: "120" }, 10_000n), { fee: 220n, partner: 110n });
+  assert.equal(feeFor({ ...rule, fixedMinor: "0", percentBps: 50 }, 100n), 1n);
+  assert.equal(feeFor({ ...rule, maxMinor: "120" }, 10_000n), 220n);
+});
+test("the price of the partner is rounded up", () => {
+  assert.equal(priceFor("25", 0, 10_000n), 25n);
+  assert.equal(priceFor("0", 150, 10_000n), 150n);
+  assert.equal(priceFor("10", 1, 1n), 11n);
 });

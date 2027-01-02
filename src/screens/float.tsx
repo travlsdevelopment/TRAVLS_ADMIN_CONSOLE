@@ -69,7 +69,7 @@ export function FloatTab() {
     });
   const payShare = ({ month: until, dueMinor }: FeeShares) =>
     run({
-      title: "Pay the share of the fees",
+      title: "Pay the fees to the partner",
       text: `${formatMinor(dueMinor)} become the partner's own money: everything earned until the end of ${month(until)} that was not paid yet. The dollars stay in the float.`,
       confirm: "Ask for approval",
       second: true,
@@ -127,7 +127,7 @@ export function FloatTab() {
             actions={
               shares.data && (
                 <Button blocked={mayNot("tenant.fee_share.pay") || (shares.data.dueMinor === "0" && "Nothing is due")} onClick={() => payShare(shares.data!)}>
-                  Pay share
+                  Pay fees
                 </Button>
               )
             }
