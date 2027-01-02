@@ -29,6 +29,7 @@ const START: Settings = {
   limits: [],
   branding: { name: null, primaryColor: null, secondaryColor: null, supportEmail: null, logoId: null },
   float: null,
+  cardProducts: [],
 };
 export function HistoryTab() {
   const { api, base } = useTenant();

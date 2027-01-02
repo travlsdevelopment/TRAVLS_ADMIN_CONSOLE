@@ -12,6 +12,7 @@ import type { Pending } from "@/core/types";
 import { Button, buttonClass, Card, cx, Labeled, Facts, Load, NOT_ALLOWED, Notice, Switch, useUnsaved } from "@/core/ui";
 import { KYC_MODES, type KycMode, OPERATIONS, operationName, PRODUCTS, type Product } from "@/core/words";
 import { BrandingEditor } from "@/features/branding";
+import { belowCost, type CardPrice, CardPriceTable, cardPriceRows, type CatalogItem, priceOf, problemText, useCatalog } from "@/features/card-products";
 import { type FeeRule, FeeTable, type LimitRule, LimitTable } from "@/features/plan";
 import { type Compliance, complianceRows, type Configuration, feeRows, floatRows, LIMIT_FIELDS, limitRows, minimumText, productRows } from "./compare";
 import { useTenant } from "./tenant";
@@ -38,6 +39,8 @@ export function ConfigurationTab() {
             <ProductsCard from={configuration} now={c} />
             <VerificationCard from={configuration} now={c} />
           </div>
+          {/* An older backend does not know this setting. */}
+          {c.cardProducts && <CardProductsCard from={configuration} now={c} prices={c.cardProducts} />}
           <FeesCard from={configuration} now={c} />
           <LimitsCard from={configuration} now={c} />
           <MinimumCard from={configuration} now={c} />
@@ -347,6 +350,138 @@ function FeesCard({ from, now }: CardProps) {
           })}
         </>
       )}
+    </Card>
+  );
+}
+
+interface PriceDraft {
+  on: boolean;
+  issue: string;
+  topup: string;
+}
+/** A new product starts at the price of Swipeo, so that nobody has to look it up. */
+const priceDraft = (item: CatalogItem, price?: CardPrice): PriceDraft => ({
+  on: !!price,
+  issue: fromCents(price?.issuePriceMinor ?? item.issueCostMinor ?? "0"),
+  topup: percentOf(price?.topupPriceBps ?? item.topupCostBps ?? 0),
+});
+function checkPrice(item: CatalogItem, d: PriceDraft): { price?: CardPrice; errors: { issue?: string; topup?: string } } {
+  const [issue, topup] = [cents(d.issue), toBps(d.topup)];
+  const errors: { issue?: string; topup?: string } = {};
+  if (issue === undefined || issue.length > 15) errors.issue = AMOUNT;
+  else if (item.issueCostMinor !== null && BigInt(issue) < BigInt(item.issueCostMinor)) errors.issue = `Not below ${formatMinor(item.issueCostMinor)}`;
+  if (topup === undefined) errors.topup = "0 to 100, two decimals";
+  else if (item.topupCostBps !== null && topup < item.topupCostBps) errors.topup = `Not below ${percentOf(item.topupCostBps)}%`;
+  if (errors.issue || errors.topup) return { errors };
+  return { errors, price: { productId: item.productId, issuePriceMinor: issue!, topupPriceBps: topup! } };
+}
+/** The same rule as in the backend: only taking a product away works at once. */
+const cardsOnlyRemoved = (from: CardPrice[], to: CardPrice[]) =>
+  to.every((p) => {
+    const old = priceOf(from, p.productId);
+    return old?.issuePriceMinor === p.issuePriceMinor && old.topupPriceBps === p.topupPriceBps;
+  });
+
+function CardProductsCard({ from, now, prices }: CardProps & { prices: CardPrice[] }) {
+  const { can } = useSession();
+  const save = useSave(from);
+  const catalog = useCatalog();
+  const [draft, setDraft] = useState<Record<string, PriceDraft> | null>(null);
+  const mayEdit = can("tenant.fee.update");
+  // What Swipeo no longer has can only be taken away, so it is not in the draft.
+  const items = catalog.data?.items.filter((i) => !i.problem) ?? [];
+  const chosen = draft ? items.filter((i) => draft[i.productId]?.on) : [];
+  const checked = chosen.map((i) => checkPrice(i, draft![i.productId]!));
+  const next = checked.flatMap((c) => c.price ?? []);
+  const wrong = checked.some((c) => !c.price);
+  const rows = draft && !wrong ? cardPriceRows(prices, next, catalog.data?.items) : [];
+  useUnsaved(!!draft && (wrong || rows.length > 0));
+  const removed = prices.length > 0 && !catalog.data && mayEdit;
+  const raised = prices.some((p) => belowCost(p, catalog.data?.items.find((i) => i.productId === p.productId)));
+  const send = (list: CardPrice[], shown: Row[]) => {
+    const second = !cardsOnlyRemoved(prices, list);
+    return save({
+      area: "card-products",
+      rows: shown,
+      second,
+      // Without a version when something is only taken away, so that nothing delays it.
+      body: { ...(second && { configVersion: now.configVersion }), cardProducts: list },
+      done: () => setDraft(null),
+    });
+  };
+  return (
+    <Card
+      flush
+      title="Card products and prices"
+      about={mayEdit ? "Which cards this partner may sell, and what it pays us for them from its float. A card that is not allowed cannot be ordered." : NOT_ALLOWED}
+      actions={
+        draft ? (
+          <EditButtons onUndo={() => setDraft(null)} blocked={wrong ? "Correct the marked fields first" : !rows.length && "Nothing has changed"} onSave={() => send(next, rows)} />
+        ) : (
+          mayEdit && catalog.data && <Button onClick={() => setDraft(Object.fromEntries(items.map((i) => [i.productId, priceDraft(i, priceOf(prices, i.productId))])))}>Edit cards</Button>
+        )
+      }
+    >
+      {removed && catalog.error && (
+        <div className="p-5 pb-0">
+          <Notice tone="warn" title="The prices of Swipeo cannot be read now." action={<Button onClick={() => send([], cardPriceRows(prices, []))}>Take all cards away</Button>}>
+            This partner may sell {prices.map((p) => p.productId).join(", ")}. New cards and prices have to wait.
+          </Notice>
+        </div>
+      )}
+      <Load from={catalog} rows={4}>
+        {({ items: all }) =>
+          !draft ? (
+            <>
+              {raised && (
+                <div className="p-5">
+                  <Notice tone="warn" title="Swipeo now charges more than this partner pays.">
+                    The marked cards are not sold until they have a new price.
+                  </Notice>
+                </div>
+              )}
+              <CardPriceTable items={all} prices={prices} />
+            </>
+          ) : (
+            all.map((item) => {
+              const d = draft[item.productId];
+              const about = (
+                <>
+                  {item.productId}. Swipeo charges us {item.issueCostMinor === null ? "an unknown price" : formatMinor(item.issueCostMinor)} for a card
+                  {item.topupCostBps !== null && ` and ${percentOf(item.topupCostBps)}% of a top-up`}.
+                </>
+              );
+              if (!d)
+                return (
+                  <div key={item.productId} className="border-b border-line px-5 py-3 last:border-0">
+                    <Switch label={item.name} about={item.problem ? `${problemText(item.problem)}.` : about} checked={false} disabled onChange={() => undefined} />
+                  </div>
+                );
+              const { price, errors } = checkPrice(item, d);
+              const set = (part: Partial<PriceDraft>) => setDraft({ ...draft, [item.productId]: { ...d, ...part } });
+              return (
+                <div key={item.productId} className="border-b border-line px-5 py-3 last:border-0">
+                  <Switch label={item.name} about={about} checked={d.on} onChange={(on) => set({ on })} />
+                  {d.on && (
+                    <div className="pb-3">
+                      <div className="grid max-w-xl grid-cols-2 gap-4">
+                        <Cell label="Partner pays for a new card" before="$" value={d.issue} error={errors.issue} onChange={(issue) => set({ issue })} />
+                        <Cell label="Partner pays of a top-up" after="%" value={d.topup} error={errors.topup} onChange={(topup) => set({ topup })} />
+                      </div>
+                      {price && (
+                        <p className="mt-3 text-[13px]">
+                          We keep <span className="font-medium">{formatMinor(BigInt(price.issuePriceMinor) - BigInt(item.issueCostMinor ?? "0"))}</span> of each new card and{" "}
+                          <span className="font-medium">{percentOf(price.topupPriceBps - (item.topupCostBps ?? 0))}%</span> of each top-up.
+                        </p>
+                      )}
+                    </div>
+                  )}
+                </div>
+              );
+            })
+          )
+        }
+      </Load>
     </Card>
   );
 }

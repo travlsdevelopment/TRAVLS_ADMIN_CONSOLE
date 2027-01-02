@@ -7,6 +7,7 @@ export const APPROVAL_ACTIONS: Record<string, string> = {
   "tenant.configuration.compliance": "Change verification",
   "tenant.configuration.fees": "Change fees",
   "tenant.configuration.limits": "Change limits",
+  "tenant.configuration.cardProducts": "Change card products and prices",
   "tenant.configuration.float": "Change the minimum in the float",
   "tenant.float.fund": "Add money to the float",
   "tenant.float.payout": "Pay money out of the float",
